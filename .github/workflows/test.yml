@@ -5,6 +5,7 @@ on:
     branches:
       - main
   pull_request:
+  merge_group:
 
 # Add concurrency group to cancel in-progress runs
 concurrency:
@@ -51,9 +52,12 @@ jobs:
 
   storybook:
     # On push events, skip the job if the head commit message contains the snapshot update indicator.
+    # In the merge queue it is skipped too: it ran on the pull request, and its
+    # snapshot commit pushes to the pull request's branch, which a queue entry
+    # does not have. A skipped job counts as passing for a required check.
     if: >
-      github.event_name != 'push' || !contains(github.event.head_commit.message,
-      'chore: update storybook snapshots')
+      github.event_name != 'merge_group' && (github.event_name != 'push' ||
+      !contains(github.event.head_commit.message, 'chore: update storybook snapshots'))
     runs-on: ubuntu-22.04
     container:
       image: ghcr.io/cartridge-gg/controller/storybook-env:sha-f1c10ea
