@@ -487,6 +487,10 @@ export function useCreateController({
       /** Skip session creation (e.g. during OAuth redirect when policies aren't loaded yet). */
       skipSessionCreation?: boolean;
     }) => {
+      if (!SIGNUP_ENABLED) {
+        throw new Error(SIGNUP_DISABLED_MESSAGE);
+      }
+
       const effectiveOrigin = overrideOrigin ?? origin;
       const classHash = STABLE_CONTROLLER.hash;
       const owner = {
