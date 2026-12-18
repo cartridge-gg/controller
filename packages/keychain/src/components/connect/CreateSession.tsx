@@ -1,4 +1,5 @@
 import { ControllerErrorAlert } from "@/components/ErrorAlert";
+import { Fees } from "@/components/Fees";
 import { UnverifiedSessionSummary } from "@/components/session/UnverifiedSessionSummary";
 import { VerifiedSessionSummary } from "@/components/session/VerifiedSessionSummary";
 import { now } from "@/constants";
@@ -14,6 +15,9 @@ import {
 } from "@/hooks/session";
 import { processPolicies } from "@/utils/session/policies";
 import type { ControllerError } from "@/utils/connection";
+import { parseControllerError } from "@/utils/connection/execute";
+import { ErrorCode } from "@cartridge/controller-wasm";
+import type { FeeEstimate } from "starknet";
 import {
   Button,
   Checkbox,
@@ -80,6 +84,9 @@ const CreateSessionLayout = ({
   const [isConsent, setIsConsent] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<ControllerError | Error>();
+  // Set when the session's token approvals need a user-paid transaction (no
+  // paymaster): the fee the user is asked to agree to.
+  const [approvalFee, setApprovalFee] = useState<FeeEstimate>();
   const createButtonRef = useRef<HTMLButtonElement>(null);
   const { setOnBackCallback } = useNavigation();
 
@@ -166,9 +173,11 @@ const CreateSessionLayout = ({
     async ({
       toggleOff,
       successCallback,
+      authorizeUserExecution,
     }: {
       toggleOff: boolean;
       successCallback?: () => void;
+      authorizeUserExecution?: boolean;
     }) => {
       if (!controller || !policies) return;
       try {
@@ -176,7 +185,10 @@ const CreateSessionLayout = ({
         setIsConnecting(true);
 
         const processedPolicies = processPolicies(policies, toggleOff);
-        await controller.createSession(origin, expiresAt, processedPolicies);
+        await controller.createSession(origin, expiresAt, processedPolicies, {
+          authorizeUserExecution,
+        });
+        setApprovalFee(undefined);
         captureAnalyticsEvent(posthog, "session_approved", {
           policy_count: policies.contracts
             ? Object.keys(policies.contracts).length
@@ -185,6 +197,19 @@ const CreateSessionLayout = ({
         });
         successCallback?.();
       } catch (e) {
+        const parsed = parseControllerError(e as unknown as ControllerError);
+        const feeEstimate = parsed.data?.fee_estimate as
+          | FeeEstimate
+          | undefined;
+        if (
+          parsed.code === ErrorCode.ApproveExecutionRequired &&
+          feeEstimate &&
+          !authorizeUserExecution
+        ) {
+          // Not a failure: ask the user to pay for the approvals.
+          setApprovalFee(feeEstimate);
+          return;
+        }
         setError(e as unknown as Error);
         captureAnalyticsEvent(posthog, "session_register_failed", {
           error_code: sanitizeErrorCode(e),
@@ -335,6 +360,54 @@ const CreateSessionLayout = ({
 
   if (!policies) {
     return null;
+  }
+
+  if (approvalFee) {
+    return (
+      <>
+        <HeaderInner
+          className="pb-0"
+          title="Approve token spending"
+          description="This session asks to spend your tokens"
+        />
+        <LayoutContent>
+          <p className="text-sm text-foreground-300">
+            No sponsor is available to pay for the approval, so it is sent as a
+            transaction paid from your account. Approve to pay the network fee
+            below and create the session, or go back.
+          </p>
+        </LayoutContent>
+        <LayoutFooter>
+          {error && <ControllerErrorAlert className="mb-3" error={error} />}
+          <Fees isLoading={false} maxFee={approvalFee} />
+          <div className="flex flex-col gap-2">
+            <Button
+              isLoading={isConnecting}
+              disabled={isConnecting}
+              onClick={() => {
+                void createSession({
+                  toggleOff: false,
+                  authorizeUserExecution: true,
+                  successCallback: onConnect,
+                });
+              }}
+            >
+              Approve and pay
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={isConnecting}
+              onClick={() => {
+                setError(undefined);
+                setApprovalFee(undefined);
+              }}
+            >
+              Back
+            </Button>
+          </div>
+        </LayoutFooter>
+      </>
+    );
   }
 
   // Show SpendingLimitPage only for VERIFIED sessions with token approvals

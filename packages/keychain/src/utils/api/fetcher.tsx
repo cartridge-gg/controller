@@ -1,5 +1,10 @@
-import { useCartridgeAPI } from "@cartridge/controller-ui/utils";
+import {
+  TOO_MANY_REQUESTS_MESSAGE,
+  useCartridgeAPI,
+} from "@cartridge/controller-ui/utils";
 import { getBearerToken } from "@/utils/bearer-token";
+
+export { TOO_MANY_REQUESTS_MESSAGE };
 
 export function fetchDataCreator(
   url: string,
@@ -28,6 +33,14 @@ export function fetchDataCreator(
       }),
       signal,
     });
+
+    if (!res.ok && !res.headers.get("content-type")?.includes("json")) {
+      throw new Error(
+        res.status === 429
+          ? TOO_MANY_REQUESTS_MESSAGE
+          : `Request failed (HTTP ${res.status})`,
+      );
+    }
 
     const json = await res.json();
 

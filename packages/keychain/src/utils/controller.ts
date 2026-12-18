@@ -1,5 +1,4 @@
 import {
-  BigNumberish,
   Call,
   CallData,
   FeeEstimate,
@@ -173,8 +172,15 @@ export default class Controller {
     appId: string,
     expiresAt: bigint,
     policies: ParsedSessionPolicies,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    _maxFee?: BigNumberish,
+    options?: {
+      /**
+       * Token approvals in `policies` are executed when the session is
+       * created. Without a paymaster the wasm refuses with
+       * ApproveExecutionRequired; once the user agrees to pay the fee, call
+       * again with this set and the approvals are paid by the account.
+       */
+      authorizeUserExecution?: boolean;
+    },
   ) {
     if (!this.cartridge) {
       throw new Error("Account not found");
@@ -184,6 +190,7 @@ export default class Controller {
       appId,
       toWasmPolicies(policies),
       expiresAt,
+      options?.authorizeUserExecution,
     );
   }
 

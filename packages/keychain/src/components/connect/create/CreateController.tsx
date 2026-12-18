@@ -500,7 +500,8 @@ export function CreateController({
   forcedAction?: "signup" | "login";
 }) {
   const theme = useControllerTheme();
-  const pendingSubmitRef = useRef(false);
+  // The username a submit is waiting on, while its lookup is pending.
+  const pendingSubmitRef = useRef<string | undefined>(undefined);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
 
   const [usernameField, setUsernameField] = useState({
@@ -510,10 +511,11 @@ export function CreateController({
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Debounce validation quickly to reduce latency
+  // Look the username up once typing pauses, not on every keystroke: each
+  // lookup is a rate-limited API call.
   const { debouncedValue: validationUsername } = useDebounce(
     usernameField.value,
-    25,
+    500,
   );
 
   const validation = useUsernameValidation(validationUsername);
@@ -564,8 +566,14 @@ export function CreateController({
         return;
       }
 
-      if (validation.status === "validating") {
-        pendingSubmitRef.current = true;
+      // The lookup runs after typing pauses, so the latest result can be for
+      // an earlier value of the field: wait for the one matching what is
+      // submitted, or the previous username's signers would be used.
+      if (
+        validation.status === "validating" ||
+        validation.username !== usernameField.value
+      ) {
+        pendingSubmitRef.current = usernameField.value;
         return;
       }
 
@@ -670,6 +678,7 @@ export function CreateController({
       handleSubmit,
       handleInitOtpWithUsername,
       usernameField.value,
+      validation.username,
       validation.exists,
       validation.status,
       validation.signers,
@@ -691,14 +700,34 @@ export function CreateController({
 
   useEffect(() => {
     if (
-      pendingSubmitRef.current &&
+      pendingSubmitRef.current !== undefined &&
+      pendingSubmitRef.current === usernameField.value &&
       debouncedValidation.status === "valid" &&
       authenticationStep === AuthenticationStep.FillForm
     ) {
-      pendingSubmitRef.current = false;
+      pendingSubmitRef.current = undefined;
       handleFormSubmit();
     }
-  }, [debouncedValidation.status, handleFormSubmit, authenticationStep]);
+  }, [
+    debouncedValidation.status,
+    handleFormSubmit,
+    authenticationStep,
+    usernameField.value,
+  ]);
+
+  // A waiting submit is only for the username that was submitted. Editing the
+  // field drops it, and so does that username turning out invalid; otherwise
+  // a username the user never submitted would sign in on its own.
+  useEffect(() => {
+    const pending = pendingSubmitRef.current;
+    if (pending === undefined) return;
+    if (
+      pending !== usernameField.value ||
+      (validation.status === "invalid" && validation.username === pending)
+    ) {
+      pendingSubmitRef.current = undefined;
+    }
+  }, [validation.status, validation.username, usernameField.value]);
 
   const handleUsernameChange = (value: string) => {
     if (prefillUsername) return;
@@ -782,7 +811,7 @@ export function CreateController({
   useEffect(() => {
     if (authenticationStep === AuthenticationStep.FillForm) {
       setAuthMethod(undefined);
-      pendingSubmitRef.current = false;
+      pendingSubmitRef.current = undefined;
     }
   }, [authenticationStep, setAuthMethod]);
 

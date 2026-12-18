@@ -14,6 +14,7 @@ import {
 } from "@/hooks/account";
 import { AccountSearchResultItem } from "./account-search-result";
 import { useDevice } from "@/hooks/device";
+import { SIGNUP_ENABLED } from "../signup";
 
 export interface AccountSearchDropdownProps {
   query: string;
@@ -62,7 +63,9 @@ export const AccountSearchDropdown = React.forwardRef<
         minLength: 1,
         debounceMs: 300,
         maxResults: isMobile ? 3 : 5,
-        enabled: mockResults === undefined,
+        // The API no longer serves account search, and with signups off the
+        // dropdown has nothing to offer: don't spend rate-limited calls on it.
+        enabled: SIGNUP_ENABLED && mockResults === undefined,
         validationState,
       },
     );

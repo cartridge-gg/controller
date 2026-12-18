@@ -27,6 +27,7 @@ import { CreditsProvider } from "@/components/credits/provider";
 import { WithdrawProvider } from "@/components/withdraw/provider";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { SpinnerIcon } from "@cartridge/controller-ui";
+import { isFinalApiError } from "@/utils/rate-limit";
 
 export function Provider({ children }: PropsWithChildren) {
   const connection = useConnectionValue();
@@ -134,10 +135,17 @@ export function Provider({ children }: PropsWithChildren) {
   );
 }
 
+// A refusal or a rate limit is final (isFinalApiError): retrying it, or
+// fetching it again whenever the window regains focus, only spends more of
+// the per-client budget. Focus moves between the game and the keychain all
+// the time. Other errors keep the default three retries and focus refetch.
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 20,
+      retry: (failureCount, error) =>
+        failureCount < 3 && !isFinalApiError(error),
+      refetchOnWindowFocus: (query) => !isFinalApiError(query.state.error),
     },
   },
 });
