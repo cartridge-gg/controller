@@ -1,6 +1,10 @@
 // Flip to re-enable new controller account creation.
 export const SIGNUP_ENABLED = false;
 
+// USD credits deposits close with signups: the inventory's USD row and every
+// Deposit button are hidden while this is off.
+export const CREDITS_DEPOSIT_ENABLED = SIGNUP_ENABLED;
+
 export const SIGNUP_DISABLED_MESSAGE =
   "New account signups are currently disabled";
 
