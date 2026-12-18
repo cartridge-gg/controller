@@ -8,6 +8,18 @@ export function isRateLimitError(error: unknown): boolean {
   return error instanceof Error && error.message === TOO_MANY_REQUESTS_MESSAGE;
 }
 
+/**
+ * Whether an API error will not go away by asking again soon: the Cartridge
+ * API refuses every operation outside Controller sign-in, and rate-limits
+ * per client.
+ */
+export function isFinalApiError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.message.includes("Operation unavailable") || isRateLimitError(error))
+  );
+}
+
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {

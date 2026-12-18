@@ -1,6 +1,10 @@
 import { TOO_MANY_REQUESTS_MESSAGE } from "@cartridge/controller-ui/utils";
 import { describe, expect, it, vi } from "vitest";
-import { isRateLimitError, retryWhenRateLimited } from "./rate-limit";
+import {
+  isFinalApiError,
+  isRateLimitError,
+  retryWhenRateLimited,
+} from "./rate-limit";
 
 const rateLimited = () => new Error(TOO_MANY_REQUESTS_MESSAGE);
 
@@ -53,5 +57,17 @@ describe("retryWhenRateLimited", () => {
     expect(isRateLimitError(rateLimited())).toBe(true);
     expect(isRateLimitError(new Error("Operation unavailable"))).toBe(false);
     expect(isRateLimitError("Too many requests")).toBe(false);
+  });
+});
+
+describe("isFinalApiError", () => {
+  it("treats refusals and rate limits as final", () => {
+    expect(isFinalApiError(new Error("Operation unavailable"))).toBe(true);
+    expect(isFinalApiError(rateLimited())).toBe(true);
+  });
+
+  it("leaves other errors retryable", () => {
+    expect(isFinalApiError(new Error("Failed to fetch"))).toBe(false);
+    expect(isFinalApiError(null)).toBe(false);
   });
 });
