@@ -565,7 +565,13 @@ export function CreateController({
         return;
       }
 
-      if (validation.status === "validating") {
+      // The lookup runs after typing pauses, so the latest result can be for
+      // an earlier value of the field: wait for the one matching what is
+      // submitted, or the previous username's signers would be used.
+      if (
+        validation.status === "validating" ||
+        validation.username !== usernameField.value
+      ) {
         pendingSubmitRef.current = true;
         return;
       }
@@ -671,6 +677,7 @@ export function CreateController({
       handleSubmit,
       handleInitOtpWithUsername,
       usernameField.value,
+      validation.username,
       validation.exists,
       validation.status,
       validation.signers,
@@ -700,6 +707,17 @@ export function CreateController({
       handleFormSubmit();
     }
   }, [debouncedValidation.status, handleFormSubmit, authenticationStep]);
+
+  // A submit waiting for the lookup is dropped when the username it was for
+  // turns out invalid; otherwise fixing the username would sign in unasked.
+  useEffect(() => {
+    if (
+      validation.status === "invalid" &&
+      validation.username === usernameField.value
+    ) {
+      pendingSubmitRef.current = false;
+    }
+  }, [validation.status, validation.username, usernameField.value]);
 
   const handleUsernameChange = (value: string) => {
     if (prefillUsername) return;

@@ -5,6 +5,9 @@ import { ACCOUNT_NOT_FOUND_MESSAGE, SIGNUP_ENABLED } from "./signup";
 import { fetchController } from "./utils";
 
 export type ValidationState = {
+  /** The username this result is for: the lookup runs after typing pauses,
+   * so it can lag behind the input field. */
+  username?: string;
   status: "idle" | "validating" | "valid" | "invalid";
   signers?: CredentialMetadata[];
   error?: Error;
@@ -19,15 +22,18 @@ export function useUsernameValidation(username: string) {
   const validationController = useRef<AbortController>(undefined);
 
   useEffect(() => {
+    const update = (state: ValidationState) =>
+      setValidation({ ...state, username });
+
     if (!username) {
-      setValidation({ status: "idle" });
+      update({ status: "idle" });
       return;
     }
 
     // Basic validation checks
     try {
       if (username.length < 3) {
-        setValidation({
+        update({
           status: "invalid",
           error: new Error("Username must be at least 3 characters"),
         });
@@ -35,7 +41,7 @@ export function useUsernameValidation(username: string) {
       }
 
       if (username.split(" ").length > 1) {
-        setValidation({
+        update({
           status: "invalid",
           error: new Error("Username cannot contain spaces"),
         });
@@ -44,7 +50,7 @@ export function useUsernameValidation(username: string) {
 
       // TEMP: allow periods for login and disallow for signup below
       if (!/^[a-zA-Z0-9-.]+$/.test(username)) {
-        setValidation({
+        update({
           status: "invalid",
           error: new Error(
             "Username can only contain letters, numbers, and hyphens",
@@ -55,7 +61,7 @@ export function useUsernameValidation(username: string) {
 
       // Check for specific blocked username
       if (username.toLowerCase() === "bramkaselo") {
-        setValidation({
+        update({
           status: "invalid",
           error: new Error(
             "Please come to the Cartridge Discord so we can help resolve your account: https://discord.com/invite/cartridge",
@@ -64,7 +70,7 @@ export function useUsernameValidation(username: string) {
         return;
       }
     } catch (e) {
-      setValidation({
+      update({
         status: "invalid",
         error: e as Error,
       });
@@ -76,10 +82,10 @@ export function useUsernameValidation(username: string) {
     validationController.current?.abort();
     validationController.current = abortController;
 
-    setValidation({ status: "validating" });
+    update({ status: "validating" });
 
     if (!chainId) {
-      setValidation({
+      update({
         status: "invalid",
         error: new Error("No chainId"),
       });
@@ -89,7 +95,7 @@ export function useUsernameValidation(username: string) {
     fetchController(chainId, username, abortController.signal)
       .then((controllerQuery) => {
         if (!abortController.signal.aborted) {
-          setValidation({
+          update({
             status: "valid",
             exists: true,
             signers: controllerQuery.controller?.signers?.map(
@@ -103,7 +109,7 @@ export function useUsernameValidation(username: string) {
 
         if (e.message === "ent: controller not found") {
           if (!SIGNUP_ENABLED) {
-            setValidation({
+            update({
               status: "invalid",
               error: new Error(ACCOUNT_NOT_FOUND_MESSAGE),
             });
@@ -112,7 +118,7 @@ export function useUsernameValidation(username: string) {
 
           // TEMP: disallow periods for signup
           if (username.includes(".")) {
-            setValidation({
+            update({
               status: "invalid",
               error: new Error(
                 "Username can only contain letters, numbers, and hyphens",
@@ -123,19 +129,19 @@ export function useUsernameValidation(username: string) {
 
           // TEMP: disallow longer than 19 characters for signup
           if (username.length > 19) {
-            setValidation({
+            update({
               status: "invalid",
               error: new Error("Username cannot exceed 19 characters"),
             });
             return;
           }
 
-          setValidation({
+          update({
             status: "valid",
             exists: false,
           });
         } else {
-          setValidation({
+          update({
             status: "invalid",
             error: e,
           });

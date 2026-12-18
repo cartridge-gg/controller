@@ -68,7 +68,11 @@ vi.mock("inapp-spy", () => ({
   default: () => mockInAppSpy(),
 }));
 vi.mock("./useUsernameValidation", () => ({
-  useUsernameValidation: () => mockUseUsernameValidation(),
+  // The result is for the username asked about, unless a test says otherwise.
+  useUsernameValidation: (username: string) => ({
+    username,
+    ...mockUseUsernameValidation(username),
+  }),
 }));
 vi.mock("./useCreateController", () => ({
   useCreateController: () => mockUseCreateController(),
@@ -186,6 +190,50 @@ describe("CreateController", () => {
         "webauthn",
         undefined,
       );
+    });
+  });
+
+  describe("submitting while the lookup lags behind the field", () => {
+    const submitAs = async (resultFor: string) => {
+      const handleSubmit = vi.fn().mockResolvedValue(undefined);
+      mockUseCreateController.mockReturnValue({
+        ...mockUseCreateController(),
+        handleSubmit,
+      });
+      mockUseUsernameValidation.mockReturnValue({
+        username: resultFor,
+        status: "valid",
+        exists: false,
+        error: undefined,
+        signers: undefined,
+      });
+      renderComponent();
+      const input = screen.getByPlaceholderText("Username");
+      fireEvent.change(input, { target: { value: "bob" } });
+      fireEvent.blur(input);
+      await waitFor(() =>
+        expect(screen.getByTestId("submit-button")).not.toBeDisabled(),
+      );
+      fireEvent.submit(screen.getByTestId("submit-button").closest("form")!);
+      return handleSubmit;
+    };
+
+    it("submits once the result is for the username in the field", async () => {
+      const handleSubmit = await submitAs("bob");
+      await waitFor(() =>
+        expect(handleSubmit).toHaveBeenCalledWith(
+          "bob",
+          false,
+          "webauthn",
+          undefined,
+        ),
+      );
+    });
+
+    it("does not submit with the result of an earlier username", async () => {
+      const handleSubmit = await submitAs("alice");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(handleSubmit).not.toHaveBeenCalled();
     });
   });
 
