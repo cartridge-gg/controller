@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { vi } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { CreateController } from "./CreateController";
@@ -207,7 +208,20 @@ describe("CreateController", () => {
         error: undefined,
         signers: undefined,
       });
-      renderComponent();
+      // A parent that can re-render CreateController, as a new lookup result
+      // would, without changing the field.
+      const Harness = () => {
+        const [, setTick] = useState(0);
+        return (
+          <>
+            <button type="button" onClick={() => setTick((t) => t + 1)}>
+              rerender
+            </button>
+            <CreateController {...defaultProps} />
+          </>
+        );
+      };
+      renderWithProviders(<Harness />);
       const input = screen.getByPlaceholderText("Username");
       fireEvent.change(input, { target: { value: "bob" } });
       fireEvent.blur(input);
@@ -215,11 +229,14 @@ describe("CreateController", () => {
         expect(screen.getByTestId("submit-button")).not.toBeDisabled(),
       );
       fireEvent.submit(screen.getByTestId("submit-button").closest("form")!);
-      return handleSubmit;
+      return {
+        handleSubmit,
+        rerender: () => fireEvent.click(screen.getByText("rerender")),
+      };
     };
 
     it("submits once the result is for the username in the field", async () => {
-      const handleSubmit = await submitAs("bob");
+      const { handleSubmit } = await submitAs("bob");
       await waitFor(() =>
         expect(handleSubmit).toHaveBeenCalledWith(
           "bob",
@@ -230,8 +247,50 @@ describe("CreateController", () => {
       );
     });
 
+    it("submits a queued username once its lookup catches up", async () => {
+      const { handleSubmit, rerender } = await submitAs("alice");
+      expect(handleSubmit).not.toHaveBeenCalled();
+
+      // The lookup for "bob" arrives; the field still says "bob".
+      mockUseUsernameValidation.mockImplementation((username: string) => ({
+        username,
+        status: "valid",
+        exists: false,
+        error: undefined,
+        signers: undefined,
+      }));
+      rerender();
+
+      await waitFor(() =>
+        expect(handleSubmit).toHaveBeenCalledWith(
+          "bob",
+          false,
+          "webauthn",
+          undefined,
+        ),
+      );
+    });
+
+    it("does not submit a username edited after submitting", async () => {
+      const { handleSubmit } = await submitAs("alice");
+      // Submitted "bob" while the lookup was behind; then the field changes.
+      mockUseUsernameValidation.mockImplementation((username: string) => ({
+        username,
+        status: "valid",
+        exists: false,
+        error: undefined,
+        signers: undefined,
+      }));
+      fireEvent.change(screen.getByPlaceholderText("Username"), {
+        target: { value: "bobby" },
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(handleSubmit).not.toHaveBeenCalled();
+    });
+
     it("does not submit with the result of an earlier username", async () => {
-      const handleSubmit = await submitAs("alice");
+      const { handleSubmit } = await submitAs("alice");
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(handleSubmit).not.toHaveBeenCalled();
     });

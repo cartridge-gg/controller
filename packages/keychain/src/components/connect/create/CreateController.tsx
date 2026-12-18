@@ -500,7 +500,8 @@ export function CreateController({
   forcedAction?: "signup" | "login";
 }) {
   const theme = useControllerTheme();
-  const pendingSubmitRef = useRef(false);
+  // The username a submit is waiting on, while its lookup is pending.
+  const pendingSubmitRef = useRef<string | undefined>(undefined);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
 
   const [usernameField, setUsernameField] = useState({
@@ -572,7 +573,7 @@ export function CreateController({
         validation.status === "validating" ||
         validation.username !== usernameField.value
       ) {
-        pendingSubmitRef.current = true;
+        pendingSubmitRef.current = usernameField.value;
         return;
       }
 
@@ -699,23 +700,32 @@ export function CreateController({
 
   useEffect(() => {
     if (
-      pendingSubmitRef.current &&
+      pendingSubmitRef.current !== undefined &&
+      pendingSubmitRef.current === usernameField.value &&
       debouncedValidation.status === "valid" &&
       authenticationStep === AuthenticationStep.FillForm
     ) {
-      pendingSubmitRef.current = false;
+      pendingSubmitRef.current = undefined;
       handleFormSubmit();
     }
-  }, [debouncedValidation.status, handleFormSubmit, authenticationStep]);
+  }, [
+    debouncedValidation.status,
+    handleFormSubmit,
+    authenticationStep,
+    usernameField.value,
+  ]);
 
-  // A submit waiting for the lookup is dropped when the username it was for
-  // turns out invalid; otherwise fixing the username would sign in unasked.
+  // A waiting submit is only for the username that was submitted. Editing the
+  // field drops it, and so does that username turning out invalid; otherwise
+  // a username the user never submitted would sign in on its own.
   useEffect(() => {
+    const pending = pendingSubmitRef.current;
+    if (pending === undefined) return;
     if (
-      validation.status === "invalid" &&
-      validation.username === usernameField.value
+      pending !== usernameField.value ||
+      (validation.status === "invalid" && validation.username === pending)
     ) {
-      pendingSubmitRef.current = false;
+      pendingSubmitRef.current = undefined;
     }
   }, [validation.status, validation.username, usernameField.value]);
 
@@ -801,7 +811,7 @@ export function CreateController({
   useEffect(() => {
     if (authenticationStep === AuthenticationStep.FillForm) {
       setAuthMethod(undefined);
-      pendingSubmitRef.current = false;
+      pendingSubmitRef.current = undefined;
     }
   }, [authenticationStep, setAuthMethod]);
 
