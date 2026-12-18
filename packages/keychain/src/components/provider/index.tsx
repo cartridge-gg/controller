@@ -27,6 +27,7 @@ import { CreditsProvider } from "@/components/credits/provider";
 import { WithdrawProvider } from "@/components/withdraw/provider";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { SpinnerIcon } from "@cartridge/controller-ui";
+import { TOO_MANY_REQUESTS_MESSAGE } from "@/utils/api/fetcher";
 
 export function Provider({ children }: PropsWithChildren) {
   const connection = useConnectionValue();
@@ -134,10 +135,24 @@ export function Provider({ children }: PropsWithChildren) {
   );
 }
 
+// The Cartridge API refuses everything outside Controller sign-in
+// ("Operation unavailable") and rate-limits per client. Retrying either only
+// spends more of that budget, so they are final; other errors keep the
+// default three retries.
+const NON_RETRYABLE_ERRORS = [
+  "Operation unavailable",
+  TOO_MANY_REQUESTS_MESSAGE,
+];
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 20,
+      retry: (failureCount, error) =>
+        failureCount < 3 &&
+        !NON_RETRYABLE_ERRORS.some((message) =>
+          (error as Error | undefined)?.message?.includes(message),
+        ),
     },
   },
 });

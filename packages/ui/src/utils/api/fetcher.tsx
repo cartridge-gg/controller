@@ -1,3 +1,6 @@
+export const TOO_MANY_REQUESTS_MESSAGE =
+  "Too many requests. Please wait a few seconds and try again.";
+
 export function fetchDataCreator(
   url: string,
   options?: {
@@ -23,6 +26,14 @@ export function fetchDataCreator(
       }),
       signal,
     });
+
+    if (!res.ok && !res.headers.get("content-type")?.includes("json")) {
+      throw new Error(
+        res.status === 429
+          ? TOO_MANY_REQUESTS_MESSAGE
+          : `Request failed (HTTP ${res.status})`,
+      );
+    }
 
     const json = await res.json();
 

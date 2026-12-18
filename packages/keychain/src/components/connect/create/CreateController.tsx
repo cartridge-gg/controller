@@ -510,10 +510,11 @@ export function CreateController({
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Debounce validation quickly to reduce latency
+  // Look the username up once typing pauses, not on every keystroke: each
+  // lookup is a rate-limited API call.
   const { debouncedValue: validationUsername } = useDebounce(
     usernameField.value,
-    25,
+    500,
   );
 
   const validation = useUsernameValidation(validationUsername);
