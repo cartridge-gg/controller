@@ -413,6 +413,7 @@ export const CreateAccount = React.forwardRef<
         onSelectedIndexChange: setSelectedIndex,
         isLoading,
         validationState: {
+          username: validation.username,
           status: validation.status,
           exists: validation.exists,
         },
@@ -427,6 +428,7 @@ export const CreateAccount = React.forwardRef<
         handleAccountSelect,
         selectedIndex,
         isLoading,
+        validation.username,
         validation.status,
         validation.exists,
         mockResults,

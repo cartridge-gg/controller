@@ -6,6 +6,7 @@ import { Provider } from "@/components/provider";
 import { NavigationProvider } from "@/context/navigation";
 import { BrowserRouter } from "react-router-dom";
 import Controller from "./utils/controller";
+import { installWebauthnAbort } from "./utils/webauthn-abort";
 
 import "./index.css";
 
@@ -20,6 +21,8 @@ function isPopupAuthRoute(): boolean {
 
 // Controller type is already declared in vite-env.d.ts
 async function bootstrap() {
+  installWebauthnAbort();
+
   if (isPopupAuthRoute()) {
     window.controller = undefined;
   } else {

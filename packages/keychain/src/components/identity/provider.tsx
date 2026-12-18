@@ -189,12 +189,12 @@ export function IdentityProvider({ children }: PropsWithChildren) {
     data: meData,
     isLoading: isMeLoading,
     refetch: refetchMe,
-  } = useMeQuery();
+  } = useMeQuery(undefined, { enabled: !!controller });
   const {
     data: privateData,
     isLoading: isPrivateLoading,
     refetch: refetchPrivate,
-  } = useAccountPrivateQuery();
+  } = useAccountPrivateQuery(undefined, { enabled: !!controller });
 
   const refetchUserData = useCallback(async (): Promise<void> => {
     await Promise.all([refetchMe(), refetchPrivate()]);

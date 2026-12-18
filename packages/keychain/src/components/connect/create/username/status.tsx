@@ -2,6 +2,8 @@ import { ExternalIcon, cn } from "@cartridge/controller-ui";
 import { HTMLAttributes, useMemo } from "react";
 
 export type ValidationState = {
+  /** The username the lookup was for. */
+  username?: string;
   status: "idle" | "validating" | "valid" | "invalid";
   error?: Error;
   exists?: boolean;

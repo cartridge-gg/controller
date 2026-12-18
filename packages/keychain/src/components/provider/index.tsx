@@ -9,7 +9,7 @@ import { jsonRpcProvider } from "@starknet-start/providers";
 import { StarknetConfig } from "@starknet-start/react";
 import { TurnkeyProvider } from "@turnkey/sdk-react";
 import { PropsWithChildren, useCallback, useMemo } from "react";
-import { QueryClient, QueryClientProvider } from "react-query";
+import { QueryClient, QueryClientProvider, setLogger } from "react-query";
 import { constants, num } from "starknet";
 import { ConnectionContext } from "./connection";
 import { PostHogProvider } from "./posthog";
@@ -28,6 +28,16 @@ import { WithdrawProvider } from "@/components/withdraw/provider";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { SpinnerIcon } from "@cartridge/controller-ui";
 import { isFinalApiError } from "@/utils/rate-limit";
+
+// The Cartridge API refuses every operation outside Controller sign-in, and
+// screens still ask for some of them: don't log each refusal as an error.
+setLogger({
+  log: console.log,
+  warn: console.warn,
+  error: (error: unknown) => {
+    if (!isFinalApiError(error)) console.error(error);
+  },
+});
 
 export function Provider({ children }: PropsWithChildren) {
   const connection = useConnectionValue();

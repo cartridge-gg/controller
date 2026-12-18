@@ -39,6 +39,7 @@ import { SendTokenDrawer } from "./send/send-drawer";
 import { useCreditsContext } from "@/components/credits/provider";
 import { formatCredits } from "@/utils/credits";
 import { useAdvancedView } from "@/hooks/features";
+import { CREDITS_DEPOSIT_ENABLED } from "@/components/connect/create/signup";
 
 export function Token() {
   const { address } = useParams<{ address: string }>();
@@ -196,16 +197,18 @@ function Credits() {
         )}
       </LayoutContent>
 
-      <LayoutFooter className="gap-4">
-        <Button
-          onClick={() => {
-            initiateCreditsDeposit();
-            // navigate("/funding/deposit");
-          }}
-        >
-          Deposit
-        </Button>
-      </LayoutFooter>
+      {CREDITS_DEPOSIT_ENABLED && (
+        <LayoutFooter className="gap-4">
+          <Button
+            onClick={() => {
+              initiateCreditsDeposit();
+              // navigate("/funding/deposit");
+            }}
+          >
+            Deposit
+          </Button>
+        </LayoutFooter>
+      )}
     </>
   );
 }

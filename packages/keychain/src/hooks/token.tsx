@@ -195,6 +195,23 @@ export function useBalances(accountAddress?: string): UseBalancesResponse {
   return { tokens, status };
 }
 
+/**
+ * The status of the token list, from the indexer's and the RPC's balances.
+ * The indexer query can fail (the restored Cartridge API refuses it) while
+ * RPC balances load: the list then shows those, not an error.
+ */
+export function combineTokensStatus(
+  indexerStatus: UseBalancesResponse["status"],
+  indexerCount: number,
+  rpc: { count: number; isLoading: boolean },
+): UseTokensResponse["status"] {
+  const hasTokens = indexerCount > 0 || rpc.count > 0;
+  if (hasTokens) return "success";
+  if (indexerStatus === "loading") return "loading";
+  if (indexerStatus === "error") return rpc.isLoading ? "loading" : "error";
+  return "success";
+}
+
 export type UseTokensResponse = {
   tokens: Token[];
   contracts: string[];
@@ -261,12 +278,13 @@ export function useTokens(accountAddress?: string): UseTokensResponse {
     );
   }, [options, toriiTokens, contracts]);
 
-  const { data: rpcData }: UseERC20BalanceResponse = useERC20Balance({
-    address: accountAddress ?? address,
-    contractAddress: contractAddresses,
-    provider,
-    interval: 30000,
-  });
+  const { data: rpcData, isLoading: isRpcLoading }: UseERC20BalanceResponse =
+    useERC20Balance({
+      address: accountAddress ?? address,
+      contractAddress: contractAddresses,
+      provider,
+      interval: 30000,
+    });
 
   // Get tokens list from rpc that are not in torii
   const tokenData = useMemo(
@@ -352,23 +370,14 @@ export function useTokens(accountAddress?: string): UseTokensResponse {
     return newData;
   }, [rpcData, toriiTokens, countervalues]);
 
-  // Determine combined status based on actual data availability
-  const combinedStatus = useMemo(() => {
-    // If torii is still loading on initial mount, show loading
-    if (
-      toriiStatus === "loading" &&
-      toriiTokens.length === 0 &&
-      rpcData.length === 0
-    ) {
-      return "loading";
-    }
-    // If torii had an error, return error
-    if (toriiStatus === "error") {
-      return "error";
-    }
-    // Otherwise we have successfully loaded (even if empty)
-    return "success";
-  }, [toriiStatus, toriiTokens.length, rpcData.length]);
+  const combinedStatus = useMemo(
+    () =>
+      combineTokensStatus(toriiStatus, toriiTokens.length, {
+        count: rpcData.length,
+        isLoading: isRpcLoading,
+      }),
+    [toriiStatus, toriiTokens.length, rpcData.length, isRpcLoading],
+  );
 
   return { tokens: tokens.tokens, credits, contracts, status: combinedStatus };
 }

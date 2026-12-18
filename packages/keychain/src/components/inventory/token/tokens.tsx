@@ -17,6 +17,7 @@ import {
   formatUsdValue,
   formatUsdValueDifference,
 } from "@/utils/format-value";
+import { CREDITS_DEPOSIT_ENABLED } from "@/components/connect/create/signup";
 
 const DEFAULT_TOKENS_COUNT = 2;
 
@@ -53,7 +54,7 @@ export function Tokens() {
       className="rounded overflow-clip w-full flex flex-col gap-y-px"
       style={{ scrollbarWidth: "none" }}
     >
-      <TokenCardContent token={credits} />
+      {CREDITS_DEPOSIT_ENABLED && <TokenCardContent token={credits} />}
       {filteredTokens
         .slice(0, unfolded ? tokens.length : DEFAULT_TOKENS_COUNT)
         .map((token) => (

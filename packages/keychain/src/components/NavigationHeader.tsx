@@ -4,6 +4,7 @@ import { useConnection } from "@/hooks/connection";
 import { useNavigation } from "@/context/navigation";
 import { useCreditsContext } from "@/components/credits/provider";
 import { useWithdrawContext } from "@/components/withdraw/provider";
+import { CREDITS_DEPOSIT_ENABLED } from "@/components/connect/create/signup";
 
 export type NavigationHeaderProps = {
   // Navigation props
@@ -59,7 +60,7 @@ export function NavigationHeader({
       {...props}
       onBack={shouldShowBack ? handleBack : undefined}
       onClose={shouldShowClose ? handleCloseAction : undefined}
-      onDeposit={initiateCreditsDeposit}
+      onDeposit={CREDITS_DEPOSIT_ENABLED ? initiateCreditsDeposit : undefined}
       onWithdraw={withdrawHidden ? undefined : initiateWithdraw}
       withdrawDisabled={withdrawDisabled}
       hideSettings

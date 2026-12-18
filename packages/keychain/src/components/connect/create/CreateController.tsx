@@ -70,6 +70,8 @@ interface CreateControllerViewProps {
   submitButtonRef: React.RefObject<HTMLButtonElement | null>;
   isDropdownOpen: boolean;
   onDropdownOpenChange: (isOpen: boolean) => void;
+  /** Leaves a sign-in that has not finished. */
+  onCancelSubmit?: () => void;
   webauthnPopup: {
     create: boolean;
     get: boolean;
@@ -269,8 +271,7 @@ function CreateControllerForm({
             isLoading={isLoading}
             disabled={
               validation.status !== "valid" ||
-              authenticationStep !== AuthenticationStep.FillForm ||
-              isDropdownOpen
+              authenticationStep !== AuthenticationStep.FillForm
             }
             data-testid="submit-button"
             validation={validation}
@@ -279,6 +280,12 @@ function CreateControllerForm({
             signupOptions={authOptions}
             webauthnPopup={webauthnPopup}
             onMouseDown={() => {
+              // Pressing the button blurs the username field, which closes
+              // its dropdown only after a delay: close it now, or the click
+              // that follows would be dropped as a dropdown selection.
+              if (isDropdownOpen) {
+                onDropdownOpenChange(false);
+              }
               if (keyboardIsOpen) {
                 // If keyboard is open, mark for pending submit after it closes
                 setPendingSubmitAfterKeyboardClose(true);
@@ -322,6 +329,7 @@ export function CreateControllerView({
   onDropdownOpenChange,
   isSlot,
   webauthnPopup,
+  onCancelSubmit,
 }: CreateControllerViewProps) {
   const onClose = useCallback(
     (authenticationMode?: AuthOption) => {
@@ -349,11 +357,22 @@ export function CreateControllerView({
   }, [error, authMethod, setAuthenticationStep]);
 
   const onClosePending = useCallback(() => {
+    // Closing while the sign-in still waits, on a passkey prompt for
+    // instance, calls it off: the form would stay locked until it answered.
+    if (isLoading) {
+      onCancelSubmit?.();
+    }
     setAuthenticationStep(AuthenticationStep.FillForm);
     if (authenticationStep === AuthenticationStep.Error) {
       setError(undefined);
     }
-  }, [authenticationStep, setAuthenticationStep, setError]);
+  }, [
+    authenticationStep,
+    isLoading,
+    onCancelSubmit,
+    setAuthenticationStep,
+    setError,
+  ]);
 
   const isLogin = !!validation.exists;
 
@@ -526,6 +545,7 @@ export function CreateController({
     error,
     setError,
     handleSubmit,
+    cancelSubmit,
     handleInitOtp,
     handleInitOtpWithUsername,
     smsState,
@@ -846,6 +866,7 @@ export function CreateController({
         isDropdownOpen={isDropdownOpen}
         onDropdownOpenChange={setIsDropdownOpen}
         webauthnPopup={webauthnPopup}
+        onCancelSubmit={cancelSubmit}
       />
     </>
   );
