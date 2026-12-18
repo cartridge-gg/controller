@@ -152,7 +152,7 @@ The project uses an **iframe-based security model** where:
 
 -   **WASM Dependencies**: controller-wasm and session-wasm built via `build:deps` task
 -   **Dual Builds**: Controller package has separate browser (Vite) and Node.js (tsup) builds
--   **GraphQL Codegen**: Automatically runs during keychain build
+-   **GraphQL Codegen**: Builds check committed Cartridge documents. See README.md for explicit regeneration.
 -   **Turbo Caching**: Aggressive caching for faster builds, use `pnpm clean` if issues arise
 
 ## Agent Tooling

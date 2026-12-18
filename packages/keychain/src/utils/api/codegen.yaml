@@ -1,5 +1,5 @@
 overwrite: true
-schema: https://api.cartridge.gg/query
+schema: ${CARTRIDGE_GRAPHQL_SCHEMA}
 documents: packages/keychain/src/utils/api/**/*.graphql
 hooks:
   afterAllFileWrite:
