@@ -1,7 +1,7 @@
 import { useConnection } from "@/hooks/connection";
 import { CredentialMetadata } from "@cartridge/controller-ui/utils/api/cartridge";
 import { useEffect, useRef, useState } from "react";
-import { SIGNUP_DISABLED_MESSAGE, SIGNUP_ENABLED } from "./signup";
+import { ACCOUNT_NOT_FOUND_MESSAGE, SIGNUP_ENABLED } from "./signup";
 import { fetchController } from "./utils";
 
 export type ValidationState = {
@@ -105,7 +105,7 @@ export function useUsernameValidation(username: string) {
           if (!SIGNUP_ENABLED) {
             setValidation({
               status: "invalid",
-              error: new Error(SIGNUP_DISABLED_MESSAGE),
+              error: new Error(ACCOUNT_NOT_FOUND_MESSAGE),
             });
             return;
           }
