@@ -1,8 +1,10 @@
-import { useCartridgeAPI } from "@cartridge/controller-ui/utils";
+import {
+  TOO_MANY_REQUESTS_MESSAGE,
+  useCartridgeAPI,
+} from "@cartridge/controller-ui/utils";
 import { getBearerToken } from "@/utils/bearer-token";
 
-export const TOO_MANY_REQUESTS_MESSAGE =
-  "Too many requests. Please wait a few seconds and try again.";
+export { TOO_MANY_REQUESTS_MESSAGE };
 
 export function fetchDataCreator(
   url: string,

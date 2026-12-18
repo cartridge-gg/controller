@@ -1,5 +1,6 @@
 import type { ContractType } from "@/hooks/session";
 import { fetchData } from "@/utils/graphql";
+import { retryWhenRateLimited } from "@/utils/rate-limit";
 import { processControllerQuery } from "@/utils/signers";
 import {
   AccountDocument,
@@ -16,12 +17,15 @@ export async function fetchController(
   username: string,
   signal?: AbortSignal,
 ) {
-  const controllerQuery = await fetchData<
-    ControllerQuery,
-    ControllerQueryVariables
-  >(
-    ControllerDocument,
-    { chainId: constants.NetworkName.SN_MAIN, username },
+  // Signing in needs this lookup, so a rate limit waits and tries again
+  // instead of failing the username check or the Log In click.
+  const controllerQuery = await retryWhenRateLimited(
+    () =>
+      fetchData<ControllerQuery, ControllerQueryVariables>(
+        ControllerDocument,
+        { chainId: constants.NetworkName.SN_MAIN, username },
+        signal,
+      ),
     signal,
   );
   return processControllerQuery(controllerQuery, _chainId);
