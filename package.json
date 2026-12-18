@@ -9,7 +9,7 @@
   "scripts": {
     "preinstall": "npx only-allow pnpm",
     "build:deps": "turbo build:deps",
-    "build": "turbo build:deps build && pnpm graphql:gen",
+    "build": "pnpm graphql:check && turbo build:deps build",
     "dev": "turbo build:deps dev",
     "dev:live": "turbo build:deps dev:live",
     "storybook": "pnpm turbo build:deps storybook",
@@ -29,6 +29,7 @@
     "book": "pnpm --filter @cartridge/documentation",
     "example:next": "pnpm --filter @cartridge/controller-example-next",
     "example:svelte": "pnpm --filter @cartridge/controller-example-svelte",
+    "graphql:check": "node scripts/check-graphql-documents.mjs",
     "graphql:gen": "graphql-codegen --config packages/keychain/src/utils/api/codegen.yaml",
     "test": "pnpm keychain test",
     "test:ci": "pnpm keychain test:ci --coverage && pnpm controller test && pnpm connector test:ci && pnpm ui test:ci",
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "env-cmd": "^11.0.0",
+    "graphql": "16.12.0",
     "husky": "^9.1.7",
     "turbo": "^2.5.4",
     "vercel": "^37.14.0"
