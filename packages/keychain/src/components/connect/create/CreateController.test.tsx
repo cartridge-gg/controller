@@ -186,7 +186,7 @@ describe("CreateController", () => {
     fireEvent.change(input, { target: { value: "validuser" } });
 
     // Ensure dropdown is closed by blurring input
-    fireEvent.blur(input);
+    await blurUsername(input);
 
     // Wait for validation to be applied
     await waitFor(() => {
@@ -241,7 +241,7 @@ describe("CreateController", () => {
       renderWithProviders(<Harness />);
       const input = screen.getByPlaceholderText("Username");
       fireEvent.change(input, { target: { value: "bob" } });
-      fireEvent.blur(input);
+      await blurUsername(input);
       await waitFor(() =>
         expect(screen.getByTestId("submit-button")).not.toBeDisabled(),
       );
@@ -336,7 +336,7 @@ describe("CreateController", () => {
     renderComponent();
     const input = screen.getByPlaceholderText("Username");
     fireEvent.change(input, { target: { value: "newuser" } });
-    fireEvent.blur(input);
+    await blurUsername(input);
 
     const submitButton = screen.getByTestId("submit-button");
     await waitFor(() => expect(submitButton).not.toBeDisabled());
@@ -392,7 +392,7 @@ describe("CreateController", () => {
     renderComponent();
     const input = screen.getByPlaceholderText("Username");
     fireEvent.change(input, { target: { value: "existinguser" } });
-    fireEvent.blur(input);
+    await blurUsername(input);
 
     const submitButton = screen.getByTestId("submit-button");
     await waitFor(() => expect(submitButton).not.toBeDisabled());
@@ -494,7 +494,7 @@ describe("CreateController", () => {
     renderComponent();
     const input = screen.getByPlaceholderText("Username");
     fireEvent.change(input, { target: { value: "invalid@user" } });
-    fireEvent.blur(input);
+    await blurUsername(input);
     await waitFor(() => {
       expect(screen.getByText(errorMessage)).toBeInTheDocument();
     });
@@ -556,7 +556,7 @@ describe("CreateController", () => {
     fireEvent.change(input, { target: { value: "validuser" } });
 
     // Ensure dropdown is closed by blurring input
-    fireEvent.blur(input);
+    await blurUsername(input);
 
     // Wait for validation to be applied
     await waitFor(() => {
@@ -652,7 +652,7 @@ describe("CreateController", () => {
     });
 
     // Ensure dropdown is closed by blurring the input
-    fireEvent.blur(input);
+    await blurUsername(input);
 
     // Wait for validation to be applied
     await waitFor(() => {
@@ -743,7 +743,7 @@ describe("CreateController", () => {
       expect(screen.getByPlaceholderText("Username")).toBeInTheDocument();
 
       // Blur to close any dropdown and enable submission
-      fireEvent.blur(input);
+      await blurUsername(input);
 
       await waitFor(() => {
         const submitButton = screen.getByTestId("submit-button");
@@ -830,5 +830,24 @@ describe("CreateController", () => {
       expect(submitButton).toHaveTextContent("sign-ups disabled");
       expect(submitButton).toBeDisabled();
     });
+  });
+
+  it("submits on the first click while the dropdown is open", async () => {
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+    mockUseCreateController.mockReturnValue({
+      ...mockUseCreateController(),
+      handleSubmit,
+    });
+
+    renderComponent();
+    const input = screen.getByPlaceholderText("Username");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "validuser" } });
+
+    const submitButton = screen.getByTestId("submit-button");
+    fireEvent.mouseDown(submitButton);
+    fireEvent.click(submitButton);
+
+    await waitFor(() => expect(handleSubmit).toHaveBeenCalled());
   });
 });

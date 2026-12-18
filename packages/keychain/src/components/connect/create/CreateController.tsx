@@ -269,8 +269,7 @@ function CreateControllerForm({
             isLoading={isLoading}
             disabled={
               validation.status !== "valid" ||
-              authenticationStep !== AuthenticationStep.FillForm ||
-              isDropdownOpen
+              authenticationStep !== AuthenticationStep.FillForm
             }
             data-testid="submit-button"
             validation={validation}
@@ -279,6 +278,12 @@ function CreateControllerForm({
             signupOptions={authOptions}
             webauthnPopup={webauthnPopup}
             onMouseDown={() => {
+              // Pressing the button blurs the username field, which closes
+              // its dropdown only after a delay: close it now, or the click
+              // that follows would be dropped as a dropdown selection.
+              if (isDropdownOpen) {
+                onDropdownOpenChange(false);
+              }
               if (keyboardIsOpen) {
                 // If keyboard is open, mark for pending submit after it closes
                 setPendingSubmitAfterKeyboardClose(true);
