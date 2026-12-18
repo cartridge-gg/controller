@@ -681,8 +681,8 @@ importers:
         specifier: workspace:*
         version: link:../ui
       '@cartridge/controller-wasm':
-        specifier: 'catalog:'
-        version: 0.10.3
+        specifier: 0.10.5
+        version: 0.10.5
       '@cartridge/penpal':
         specifier: 'catalog:'
         version: 6.2.4
@@ -1657,6 +1657,9 @@ packages:
 
   '@cartridge/controller-wasm@0.10.3':
     resolution: {integrity: sha512-l0x2cUf3oaAU8y191pozxTeMFD8fbkYwss+gMvMCIkdR66T61K4VmLOKtu4hE6vS0UygNRS9JLIT2UlV/Yr2Aw==}
+
+  '@cartridge/controller-wasm@0.10.5':
+    resolution: {integrity: sha512-g7RUt60KOm0fEGUsOqlrRNtYdtdG7pGt+gkZzHR6xSzSDvSrEeOZLl8nojAAVOVCcUR9xgCPuv73wp9tgLD5bw==}
 
   '@cartridge/penpal@6.2.4':
     resolution: {integrity: sha512-tdpOnSJJBFMlgLZ1+z9Ho5e6cG5EgMAb1Cmmh1lGT2tmplogU/XPMjLE6CwvKAPDoe6a38iMnbH+ySTAWWIOKA==}
@@ -11830,6 +11833,8 @@ snapshots:
       - zod
 
   '@cartridge/controller-wasm@0.10.3': {}
+
+  '@cartridge/controller-wasm@0.10.5': {}
 
   '@cartridge/penpal@6.2.4': {}
 
