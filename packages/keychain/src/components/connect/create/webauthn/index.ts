@@ -106,7 +106,7 @@ export function useWebauthnAuthentication() {
   // time fetchController's await resolves. The popup handles its own
   // controller bootstrap from the username.
   const loginViaPopup = useCallback(
-    async (username: string) => {
+    async (username: string, signal?: AbortSignal) => {
       const { state, sessionToken } = await openPopupAuth({
         action: "login",
         username,
@@ -114,7 +114,10 @@ export function useWebauthnAuthentication() {
         rpcUrl: rpcUrl ?? undefined,
         policies: policiesStr ?? undefined,
         origin: origin ?? undefined,
+        signal,
       });
+      // Cancelled once the popup had answered: don't sign in.
+      signal?.throwIfAborted();
 
       if (sessionToken) {
         setBearerToken(sessionToken);

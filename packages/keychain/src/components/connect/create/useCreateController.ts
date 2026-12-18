@@ -944,10 +944,11 @@ export function useCreateController({
       // here (the popup itself looks up the controller from the username),
       // so route to it before any async work to keep the gesture intact.
       if (authenticationMethod === "webauthn" && webauthnPopup.get) {
-        const loginController = await loginWithWebauthnPopup(username);
+        const loginController = await loginWithWebauthnPopup(username, signal);
         if (!loginController) {
           throw new Error("Login failed");
         }
+        signal?.throwIfAborted();
         if (loginController.completedInPopup && !locationGatePending) {
           await completePopupConnect({
             controller: loginController.controller,

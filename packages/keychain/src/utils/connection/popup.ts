@@ -32,6 +32,8 @@ export interface PopupAuthOptions {
   rpcUrl?: string;
   origin?: string;
   username?: string;
+  /** Aborting it closes the popup and rejects with the abort reason. */
+  signal?: AbortSignal;
 }
 
 export type PopupAuthResult = {
@@ -44,6 +46,10 @@ let activePopup: Window | null = null;
 export function openPopupAuth(
   options: PopupAuthOptions,
 ): Promise<PopupAuthResult> {
+  if (options.signal?.aborted) {
+    return Promise.reject(options.signal.reason);
+  }
+
   // Prevent multiple concurrent popups
   if (activePopup && !activePopup.closed) {
     activePopup.focus();
@@ -104,7 +110,18 @@ export function openPopupAuth(
       activePopup = null;
       clearInterval(pollInterval);
       window.removeEventListener("message", handleWindowMessage);
+      options.signal?.removeEventListener("abort", handleAbort);
     };
+
+    // Cancelled from the keychain: close the popup, so a new attempt can open
+    // one, and drop whatever it would have sent.
+    const handleAbort = () => {
+      if (settled) return;
+      cleanup();
+      popup.close();
+      reject(options.signal?.reason);
+    };
+    options.signal?.addEventListener("abort", handleAbort, { once: true });
 
     const handleAuthMessage = (data?: PopupMessage) => {
       if (settled) return;

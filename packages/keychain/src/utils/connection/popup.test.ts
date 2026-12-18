@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { parseTrustedAuthContext } from "./popup";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openPopupAuth, parseTrustedAuthContext } from "./popup";
 
 const KEYCHAIN_ORIGIN = "https://x.cartridge.gg";
 const CHANNEL = "channel-123";
@@ -94,5 +94,61 @@ describe("parseTrustedAuthContext", () => {
     expect(
       parseTrustedAuthContext(authContextEvent(), { ...opts, opener: null }),
     ).toBeNull();
+  });
+});
+
+describe("openPopupAuth", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function stubPopup() {
+    const popup = {
+      closed: false,
+      close: vi.fn(() => {
+        popup.closed = true;
+      }),
+      focus: vi.fn(),
+      postMessage: vi.fn(),
+    };
+    vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+    return popup;
+  }
+
+  it("closes the popup and rejects when cancelled", async () => {
+    const popup = stubPopup();
+    const attempt = new AbortController();
+
+    const auth = openPopupAuth({ action: "login", signal: attempt.signal });
+    attempt.abort(new DOMException("Sign-in cancelled", "AbortError"));
+
+    await expect(auth).rejects.toMatchObject({ name: "AbortError" });
+    expect(popup.close).toHaveBeenCalled();
+  });
+
+  it("opens a new popup after a cancelled one", async () => {
+    stubPopup();
+    const first = new AbortController();
+    const auth = openPopupAuth({ action: "login", signal: first.signal });
+    first.abort(new DOMException("Sign-in cancelled", "AbortError"));
+    await auth.catch(() => {});
+
+    const second = stubPopup();
+    const next = new AbortController();
+    const retry = openPopupAuth({ action: "login", signal: next.signal });
+    expect(window.open).toHaveBeenCalledTimes(1);
+    expect(second.focus).not.toHaveBeenCalled();
+
+    next.abort(new DOMException("Sign-in cancelled", "AbortError"));
+    await retry.catch(() => {});
+  });
+
+  it("does not open a popup for an attempt already cancelled", async () => {
+    stubPopup();
+    const attempt = new AbortController();
+    attempt.abort(new DOMException("Sign-in cancelled", "AbortError"));
+
+    await expect(
+      openPopupAuth({ action: "login", signal: attempt.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(window.open).not.toHaveBeenCalled();
   });
 });

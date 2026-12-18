@@ -6,11 +6,17 @@ import { SIGNUP_DISABLED_MESSAGE } from "./signup";
 import { useCreateController } from "./useCreateController";
 import { fetchController } from "./utils";
 import { abortPendingWebauthn } from "@/utils/webauthn-abort";
+import { openPopupAuth } from "@/utils/connection/popup";
 
+const connection = vi.hoisted(() => ({
+  webauthnPopup: { get: false, create: false },
+  setController: vi.fn(),
+}));
 vi.mock("@/hooks/connection", () => ({
   useConnection: () => ({
     chainId: "SN_MAIN",
-    webauthnPopup: { get: false, create: false },
+    webauthnPopup: connection.webauthnPopup,
+    setController: connection.setController,
     setIsNewController: () => {},
   }),
 }));
@@ -22,7 +28,10 @@ vi.mock("@/hooks/route", () => ({
   useRouteCallbacks: vi.fn(),
   useRouteCompletion: vi.fn(),
 }));
-vi.mock("@/utils/controller", () => ({ default: { login: vi.fn() } }));
+vi.mock("@/utils/controller", () => ({
+  default: { login: vi.fn(), importState: vi.fn() },
+}));
+vi.mock("@/utils/connection/popup", () => ({ openPopupAuth: vi.fn() }));
 vi.mock("@/utils/webauthn-abort", () => ({ abortPendingWebauthn: vi.fn() }));
 vi.mock("./utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./utils")>()),
@@ -46,6 +55,7 @@ vi.mock("@/wallets/social/turnkey", () => ({
 const originalUrl = window.location.href;
 
 afterEach(() => {
+  connection.webauthnPopup = { get: false, create: false };
   window.history.replaceState({}, "", originalUrl);
   vi.unstubAllGlobals();
 });
@@ -135,5 +145,37 @@ it("does not ask for a passkey when the lookup returns after a cancel", async ()
   });
 
   expect(Controller.login).not.toHaveBeenCalled();
+  expect(result.current.error).toBeUndefined();
+});
+
+it("does not sign in when the passkey popup answers after a cancel", async () => {
+  connection.webauthnPopup = { get: true, create: true };
+  let answerPopup: (value: unknown) => void = () => {};
+  vi.mocked(openPopupAuth).mockReturnValue(
+    new Promise((resolve) => {
+      answerPopup = resolve as (value: unknown) => void;
+    }) as ReturnType<typeof openPopupAuth>,
+  );
+  const { result } = renderHook(() => useCreateController({}), {
+    wrapper: MemoryRouter,
+  });
+
+  let submit: Promise<void> = Promise.resolve();
+  act(() => {
+    submit = result.current.handleSubmit("player", true, "webauthn");
+  });
+  await waitFor(() => expect(result.current.isLoading).toBe(true));
+  act(() => result.current.cancelSubmit());
+
+  const popupSignal = vi.mocked(openPopupAuth).mock.calls.at(-1)?.[0].signal;
+  expect(popupSignal?.aborted).toBe(true);
+
+  await act(async () => {
+    answerPopup({ state: {}, sessionToken: null });
+    await submit.catch(() => {});
+  });
+
+  expect(Controller.importState).not.toHaveBeenCalled();
+  expect(connection.setController).not.toHaveBeenCalled();
   expect(result.current.error).toBeUndefined();
 });
