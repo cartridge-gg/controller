@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { vi } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor } from "@testing-library/react";
 import { CreateController } from "./CreateController";
 import { describe, expect, beforeEach, it } from "vitest";
 import { renderWithProviders } from "@/test/mocks/providers";
@@ -75,12 +75,28 @@ vi.mock("./useUsernameValidation", () => ({
     ...mockUseUsernameValidation(username),
   }),
 }));
+// Most tests cover the signup form: signups are on unless a test turns them
+// off.
+const signupFlag = vi.hoisted(() => ({ enabled: true }));
+vi.mock("./signup", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./signup")>()),
+  get SIGNUP_ENABLED() {
+    return signupFlag.enabled;
+  },
+}));
 vi.mock("./useCreateController", () => ({
   useCreateController: () => mockUseCreateController(),
 }));
 vi.mock("@/hooks/debounce", () => ({
   useDebounce: <T,>(value: T) => ({ debouncedValue: value }),
 }));
+// Blurring the username field closes its dropdown after a short delay: wait
+// for it, since a submit while it is open selects from it instead.
+async function blurUsername(input: HTMLElement) {
+  fireEvent.blur(input);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+}
+
 describe("CreateController", () => {
   const defaultProps = {
     isSlot: false,
@@ -88,6 +104,7 @@ describe("CreateController", () => {
   };
   beforeEach(() => {
     vi.clearAllMocks();
+    signupFlag.enabled = true;
     // Set default mock returns
     mockUseCreateController.mockReturnValue({
       isLoading: false,
@@ -789,6 +806,29 @@ describe("CreateController", () => {
 
       // Should still show auth button (but it may be disabled or handle redirect)
       expect(screen.getByText("sign up with Passkey")).toBeInTheDocument();
+    });
+  });
+
+  describe("while signups are off", () => {
+    beforeEach(() => {
+      signupFlag.enabled = false;
+    });
+
+    it("says on the button that signups are disabled", async () => {
+      mockUseUsernameValidation.mockReturnValue({
+        status: "invalid",
+        exists: false,
+        error: new Error("No Controller found with this username"),
+      });
+
+      renderComponent();
+      const input = screen.getByPlaceholderText("Username");
+      fireEvent.change(input, { target: { value: "nobody" } });
+      await blurUsername(input);
+
+      const submitButton = screen.getByTestId("submit-button");
+      expect(submitButton).toHaveTextContent("sign-ups disabled");
+      expect(submitButton).toBeDisabled();
     });
   });
 });

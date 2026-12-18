@@ -21,6 +21,7 @@ import { cn } from "@cartridge/controller-ui/utils";
 import { forwardRef, useMemo } from "react";
 import { useUsernameValidation } from "../create/useUsernameValidation";
 import { credentialToAuth } from "../types";
+import { SIGNUP_DISABLED_BUTTON_LABEL, SIGNUP_ENABLED } from "../create/signup";
 
 interface AuthButtonProps extends React.ComponentProps<typeof Button> {
   waitingForConfirmation: boolean;
@@ -224,6 +225,12 @@ export const AuthButton = forwardRef<HTMLButtonElement, AuthButtonProps>(
       }
 
       const isLogin = validation.exists || !username;
+
+      // The username field already says no Controller was found: the button
+      // says why it cannot go on.
+      if (!isLogin && !SIGNUP_ENABLED) {
+        return SIGNUP_DISABLED_BUTTON_LABEL;
+      }
 
       // Single signer login: show branded text when existing account found
       if (
