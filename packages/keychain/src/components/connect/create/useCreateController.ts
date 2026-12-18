@@ -304,9 +304,9 @@ export function useCreateController({
   const redirectHandledRef = useRef(false);
   const signupStartTimeRef = useRef(performance.now());
   const authStepRef = useRef<AuthenticationStep>(AuthenticationStep.FillForm);
-  // Counts sign-in attempts: an attempt that is no longer the latest was
-  // cancelled, and its outcome is dropped.
-  const submitAttemptRef = useRef(0);
+  // The sign-in attempt in progress. Cancelling aborts it: the steps still
+  // to come do not run, and its outcome is dropped.
+  const submitAttemptRef = useRef<AbortController>(undefined);
 
   useEffect(() => {
     authStepRef.current = authenticationStep;
@@ -933,6 +933,7 @@ export function useCreateController({
       username: string,
       authenticationMethod: AuthOption,
       password?: string,
+      signal?: AbortSignal,
     ) => {
       if (!chainId) {
         throw new Error("No chainId");
@@ -961,7 +962,10 @@ export function useCreateController({
         return;
       }
 
-      const controller = (await fetchController(chainId, username))?.controller;
+      const controller = (await fetchController(chainId, username, signal))
+        ?.controller;
+      // Cancelled while the lookup waited: don't go on to a passkey prompt.
+      signal?.throwIfAborted();
       if (!controller) {
         throw new Error("Undefined controller");
       }
@@ -994,6 +998,7 @@ export function useCreateController({
           if (!loginController) {
             throw new Error("Login failed");
           }
+          signal?.throwIfAborted();
 
           if (loginController.completedInPopup) {
             if (!locationGatePending) {
@@ -1120,6 +1125,7 @@ export function useCreateController({
       if (!loginResponse) {
         throw new Error("Login failed");
       }
+      signal?.throwIfAborted();
 
       await finishLogin({
         controller,
@@ -1295,8 +1301,10 @@ export function useCreateController({
       authenticationMethod?: AuthOption,
       password?: string,
     ) => {
-      const attempt = ++submitAttemptRef.current;
-      const isCancelled = () => attempt !== submitAttemptRef.current;
+      submitAttemptRef.current?.abort();
+      const attempt = new AbortController();
+      submitAttemptRef.current = attempt;
+      const isCancelled = () => attempt.signal.aborted;
       setError(undefined);
       setIsLoading(true);
       setIsNewController(!exists);
@@ -1336,7 +1344,7 @@ export function useCreateController({
 
       try {
         if (exists) {
-          await handleLogin(username, method, password);
+          await handleLogin(username, method, password, attempt.signal);
           // Only emit completed if controller was actually set
           // (handleLogin may return early for popup/redirect/cancel)
           if (window.controller) {
@@ -1400,7 +1408,7 @@ export function useCreateController({
   // Leaves a sign-in that has not finished, so the form can be used again:
   // a passkey prompt that never answers would otherwise lock it.
   const cancelSubmit = useCallback(() => {
-    submitAttemptRef.current += 1;
+    submitAttemptRef.current?.abort();
     abortPendingWebauthn();
     setIsLoading(false);
     setWaitingForConfirmation(false);

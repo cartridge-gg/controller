@@ -92,3 +92,48 @@ it("cancels a sign-in that has not finished and drops its outcome", async () => 
   expect(result.current.isLoading).toBe(false);
   expect(result.current.error).toBeUndefined();
 });
+
+it("does not ask for a passkey when the lookup returns after a cancel", async () => {
+  vi.mocked(Controller.login).mockClear();
+  let finishLookup: (value: unknown) => void = () => {};
+  vi.mocked(fetchController).mockReturnValue(
+    new Promise((resolve) => {
+      finishLookup = resolve as (value: unknown) => void;
+    }) as ReturnType<typeof fetchController>,
+  );
+  const { result } = renderHook(() => useCreateController({}), {
+    wrapper: MemoryRouter,
+  });
+
+  let submit: Promise<void> = Promise.resolve();
+  act(() => {
+    submit = result.current.handleSubmit("player", true, "webauthn");
+  });
+  await waitFor(() => expect(result.current.isLoading).toBe(true));
+  act(() => result.current.cancelSubmit());
+
+  const lookupSignal = vi.mocked(fetchController).mock.calls.at(-1)?.[2];
+  expect(lookupSignal?.aborted).toBe(true);
+
+  await act(async () => {
+    finishLookup({
+      controller: {
+        accountID: "player",
+        address: "0x1",
+        constructorCalldata: ["0x2"],
+        signers: [
+          {
+            metadata: {
+              __typename: "WebauthnCredentials",
+              webauthn: [{ id: "credential", publicKey: "key" }],
+            },
+          },
+        ],
+      },
+    });
+    await submit.catch(() => {});
+  });
+
+  expect(Controller.login).not.toHaveBeenCalled();
+  expect(result.current.error).toBeUndefined();
+});
