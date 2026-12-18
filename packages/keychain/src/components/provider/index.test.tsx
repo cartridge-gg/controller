@@ -56,6 +56,7 @@ vi.mock("react-query", () => ({
   QueryClientProvider: ({ children }: PropsWithChildren) => <>{children}</>,
   useQuery: vi.fn(),
   useMutation: vi.fn(),
+  setLogger: vi.fn(),
 }));
 
 vi.mock("starknet", () => ({
