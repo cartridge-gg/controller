@@ -10,8 +10,8 @@ catalogs:
       specifier: 0.4.0
       version: 0.4.0
     '@cartridge/controller-wasm':
-      specifier: 0.10.5
-      version: 0.10.5
+      specifier: 0.10.3
+      version: 0.10.3
     '@cartridge/penpal':
       specifier: ^6.2.4
       version: 6.2.4
@@ -407,7 +407,7 @@ importers:
         version: link:../../packages/controller
       '@cartridge/controller-wasm':
         specifier: 'catalog:'
-        version: 0.10.5
+        version: 0.10.3
       starknet:
         specifier: 10.0.2
         version: 10.0.2(typescript@5.8.3)(zod@3.24.4)
@@ -542,7 +542,7 @@ importers:
     dependencies:
       '@cartridge/controller-wasm':
         specifier: 'catalog:'
-        version: 0.10.5
+        version: 0.10.3
       '@cartridge/penpal':
         specifier: 'catalog:'
         version: 6.2.4
@@ -681,7 +681,7 @@ importers:
         specifier: workspace:*
         version: link:../ui
       '@cartridge/controller-wasm':
-        specifier: 'catalog:'
+        specifier: 0.10.5
         version: 0.10.5
       '@cartridge/penpal':
         specifier: 'catalog:'
@@ -1654,6 +1654,9 @@ packages:
     peerDependencies:
       '@tanstack/react-query': ^5.0.0
       react: ^19.0.0
+
+  '@cartridge/controller-wasm@0.10.3':
+    resolution: {integrity: sha512-l0x2cUf3oaAU8y191pozxTeMFD8fbkYwss+gMvMCIkdR66T61K4VmLOKtu4hE6vS0UygNRS9JLIT2UlV/Yr2Aw==}
 
   '@cartridge/controller-wasm@0.10.5':
     resolution: {integrity: sha512-g7RUt60KOm0fEGUsOqlrRNtYdtdG7pGt+gkZzHR6xSzSDvSrEeOZLl8nojAAVOVCcUR9xgCPuv73wp9tgLD5bw==}
@@ -11828,6 +11831,8 @@ snapshots:
       - use-sync-external-store
       - utf-8-validate
       - zod
+
+  '@cartridge/controller-wasm@0.10.3': {}
 
   '@cartridge/controller-wasm@0.10.5': {}
 
