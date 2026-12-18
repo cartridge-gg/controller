@@ -16,19 +16,17 @@ Run when:
 
 ## Steps
 
-1. Run `pnpm --filter @cartridge/keychain codegen`
-2. Verify generated types in `packages/keychain/src/utils/api/graphql.ts`
+1. Set `CARTRIDGE_GRAPHQL_SCHEMA` to an absolute schema path or development endpoint. Run `pnpm graphql:gen` for keychain and `pnpm --filter @cartridge/controller-ui graphql:gen` for UI.
+2. Run `pnpm graphql:check` and review the changes to both `generated.ts` files.
 3. Check for any TypeScript errors in files using the API
 4. Run `pnpm test` to ensure tests still pass
 
 ## Configuration
 
-- Schema source: https://api.cartridge.gg/query
-- Config: `packages/keychain/src/utils/api/codegen.yaml`
-- Auto-runs during build process
+- Config: `packages/keychain/src/utils/api/codegen.yaml` and `packages/ui/src/utils/api/cartridge/codegen.yaml`
 
 ## Notes
 
-- Codegen is also triggered automatically during `pnpm build`
+- `pnpm build` checks Cartridge documents without introspecting production.
 - Generated files should not be manually edited
 - Commit generated changes with schema updates

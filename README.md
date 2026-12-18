@@ -194,6 +194,24 @@ Optional props:
 
 ## Development
 
+### GraphQL clients
+
+Builds use the committed Cartridge clients. The public API does not allow
+schema introspection. Run `pnpm graphql:check` to compare the operations and
+fragments in both clients with their source documents. This checks for drift,
+not compatibility with the deployed API.
+
+When changing the API or its documents, supply an absolute path to a current
+GraphQL schema (SDL or introspection JSON) or a development endpoint that
+allows introspection. Regenerate and commit the affected `generated.ts` files:
+
+```sh
+export CARTRIDGE_GRAPHQL_SCHEMA=/absolute/path/to/schema.graphql
+pnpm graphql:gen
+pnpm --filter @cartridge/controller-ui graphql:gen
+pnpm graphql:check
+```
+
 ### Frontend
 
 Install pnpm via corepack:

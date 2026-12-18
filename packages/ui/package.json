@@ -57,7 +57,7 @@
   },
   "scripts": {
     "clean": "rm -rf node_modules dist tsconfig.tsbuildinfo",
-    "build": "pnpm graphql:gen && tsc && tsc-alias && pnpm copyThemes && pnpm copyAssets",
+    "build": "pnpm graphql:gen:indexer && tsc && tsc-alias && pnpm copyThemes && pnpm copyAssets",
     "build:deps": "pnpm build",
     "dev": "npm-run-all --parallel dev:tsc dev:alias dev:assets",
     "dev:tsc": "tsc --watch --preserveWatchOutput",
@@ -74,7 +74,8 @@
     "test-storybook": "test-storybook",
     "test:storybook:update": "start-server-and-test 'SNAPSHOT=1 pnpm storybook:serve' 6002 'pnpm test-storybook --url http://127.0.0.1:6002 -u'",
     "test:storybook": "start-server-and-test 'pnpm storybook:serve' 6002 'pnpm test-storybook --url http://127.0.0.1:6002'",
-    "graphql:gen": "graphql-codegen --config src/utils/api/cartridge/codegen.yaml && graphql-codegen --config src/utils/api/indexer/codegen.yaml && pnpm tsx bin/post-graphql-gen.ts",
+    "graphql:gen": "graphql-codegen --config src/utils/api/cartridge/codegen.yaml && pnpm graphql:gen:indexer",
+    "graphql:gen:indexer": "graphql-codegen --config src/utils/api/indexer/codegen.yaml && pnpm tsx bin/post-graphql-gen.ts",
     "test:ci": "vitest --passWithNoTests"
   },
   "dependencies": {
