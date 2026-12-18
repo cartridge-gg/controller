@@ -18,6 +18,10 @@ import { QueryObserverResult } from "react-query";
 import { constants } from "starknet";
 import { AddSignerDrawer } from "./add-signer/add-signer";
 import { SignerCard } from "./signer-card";
+import {
+  SIGNER_CHANGES_DISABLED_MESSAGE,
+  SIGNER_CHANGES_ENABLED,
+} from "./signer-changes";
 
 export const SignersSection = ({
   controllerQuery,
@@ -52,7 +56,7 @@ export const SignersSection = ({
                 signer={signer.metadata as CredentialMetadata}
                 isOriginalSigner={isOriginalSigner}
                 onDelete={
-                  isCurrent || isOriginalSigner
+                  !SIGNER_CHANGES_ENABLED || isCurrent || isOriginalSigner
                     ? undefined
                     : async () => {
                         if (isOriginalSigner) {
@@ -114,9 +118,21 @@ export const SignersSection = ({
         )}
       </div>
 
+      {!SIGNER_CHANGES_ENABLED && (
+        <p
+          role="status"
+          className="text-xs text-foreground-300 rounded border border-background-200 bg-background-100 px-3 py-2"
+        >
+          {SIGNER_CHANGES_DISABLED_MESSAGE}
+        </p>
+      )}
+
       <Button
         variant="sans"
-        disabled={chainId !== constants.StarknetChainId.SN_MAIN}
+        disabled={
+          !SIGNER_CHANGES_ENABLED ||
+          chainId !== constants.StarknetChainId.SN_MAIN
+        }
         onClick={() => setIsAddSignerOpen(true)}
       >
         <PlusIcon size="sm" variant="line" />
@@ -126,7 +142,7 @@ export const SignersSection = ({
       </Button>
 
       <AddSignerDrawer
-        isOpen={isAddSignerOpen}
+        isOpen={SIGNER_CHANGES_ENABLED && isAddSignerOpen}
         onClose={() => setIsAddSignerOpen(false)}
         controllerQuery={controllerQuery}
       />
