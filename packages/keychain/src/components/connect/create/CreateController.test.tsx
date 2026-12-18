@@ -865,4 +865,26 @@ describe("CreateController", () => {
 
     await waitFor(() => expect(handleSubmit).toHaveBeenCalled());
   });
+
+  it("cancels a sign-in still waiting when its view is closed", async () => {
+    const cancelSubmit = vi.fn();
+    mockUseCreateController.mockReturnValue({
+      ...mockUseCreateController(),
+      isLoading: true,
+      authMethod: "webauthn",
+      authenticationStep: AuthenticationStep.Pending,
+      cancelSubmit,
+    });
+    mockUseUsernameValidation.mockReturnValue({
+      status: "valid",
+      exists: true,
+      signers: [{ __typename: "WebauthnCredentials" }],
+    });
+
+    renderComponent();
+    expect(await screen.findByText("Log In with Passkey")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    expect(cancelSubmit).toHaveBeenCalledTimes(1);
+  });
 });

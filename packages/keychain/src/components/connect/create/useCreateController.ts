@@ -53,6 +53,7 @@ import {
 import { hasConfiguredLocationGate } from "@/utils/location-gate";
 import { posthog } from "@/components/provider/posthog";
 import { SIGNUP_DISABLED_MESSAGE, SIGNUP_ENABLED } from "./signup";
+import { abortPendingWebauthn } from "@/utils/webauthn-abort";
 import { SmsOtpState } from "@/components/identity/VerifyPhoneNumberDrawer";
 import {
   captureAnalyticsEvent,
@@ -303,6 +304,9 @@ export function useCreateController({
   const redirectHandledRef = useRef(false);
   const signupStartTimeRef = useRef(performance.now());
   const authStepRef = useRef<AuthenticationStep>(AuthenticationStep.FillForm);
+  // Counts sign-in attempts: an attempt that is no longer the latest was
+  // cancelled, and its outcome is dropped.
+  const submitAttemptRef = useRef(0);
 
   useEffect(() => {
     authStepRef.current = authenticationStep;
@@ -1291,6 +1295,8 @@ export function useCreateController({
       authenticationMethod?: AuthOption,
       password?: string,
     ) => {
+      const attempt = ++submitAttemptRef.current;
+      const isCancelled = () => attempt !== submitAttemptRef.current;
       setError(undefined);
       setIsLoading(true);
       setIsNewController(!exists);
@@ -1352,6 +1358,7 @@ export function useCreateController({
           }
         }
       } catch (e: unknown) {
+        if (isCancelled()) return;
         const error = (e as Error)?.message
           ? (e as Error)
           : new Error("Unknown error");
@@ -1372,10 +1379,11 @@ export function useCreateController({
           });
         }
       } finally {
-        if (exists) {
+        if (exists && !isCancelled()) {
           setWaitingForConfirmation(false);
         }
       }
+      if (isCancelled()) return;
       setIsLoading(false);
     },
     [
@@ -1389,8 +1397,19 @@ export function useCreateController({
     ],
   );
 
+  // Leaves a sign-in that has not finished, so the form can be used again:
+  // a passkey prompt that never answers would otherwise lock it.
+  const cancelSubmit = useCallback(() => {
+    submitAttemptRef.current += 1;
+    abortPendingWebauthn();
+    setIsLoading(false);
+    setWaitingForConfirmation(false);
+    setError(undefined);
+  }, []);
+
   return {
     isLoading,
+    cancelSubmit,
     waitingForConfirmation,
     setWaitingForConfirmation,
     authenticationStep,
