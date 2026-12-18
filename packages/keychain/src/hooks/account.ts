@@ -535,6 +535,8 @@ export interface UseAccountSearchOptions {
   maxResults?: number;
   enabled?: boolean;
   validationState?: {
+    /** The username the lookup was for. */
+    username?: string;
     status: "idle" | "validating" | "valid" | "invalid";
     exists?: boolean;
   };

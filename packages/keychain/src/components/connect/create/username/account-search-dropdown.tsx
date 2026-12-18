@@ -63,8 +63,8 @@ export const AccountSearchDropdown = React.forwardRef<
         minLength: 1,
         debounceMs: 300,
         maxResults: isMobile ? 3 : 5,
-        // The API no longer serves account search, and with signups off the
-        // dropdown has nothing to offer: don't spend rate-limited calls on it.
+        // The API no longer serves account search: don't spend rate-limited
+        // calls on it while signups are off.
         enabled: SIGNUP_ENABLED && mockResults === undefined,
         validationState,
       },
@@ -79,7 +79,21 @@ export const AccountSearchDropdown = React.forwardRef<
           } satisfies UseAccountSearchResult)
         : dataFromHook;
 
-    const results = mockResults ?? hookData.results;
+    // Without search, offer the account the username lookup found.
+    const lookupResults = React.useMemo<AccountSearchResult[]>(() => {
+      const username = validationState?.username;
+      if (
+        !username ||
+        !validationState?.exists ||
+        username !== query.trim().toLowerCase()
+      ) {
+        return [];
+      }
+      return [{ id: `existing-${username}`, type: "existing", username }];
+    }, [validationState?.username, validationState?.exists, query]);
+
+    const results =
+      mockResults ?? (SIGNUP_ENABLED ? hookData.results : lookupResults);
     const isSearchLoading = mockIsLoading ?? hookData.isLoading;
     const isValidating = validationState?.status === "validating";
     const isLoading = externalIsLoading || isSearchLoading || isValidating;

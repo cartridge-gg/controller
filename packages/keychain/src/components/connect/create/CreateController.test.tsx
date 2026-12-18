@@ -830,6 +830,21 @@ describe("CreateController", () => {
       expect(submitButton).toHaveTextContent("sign-ups disabled");
       expect(submitButton).toBeDisabled();
     });
+
+    it("offers the account the lookup found in the dropdown", async () => {
+      mockUseUsernameValidation.mockReturnValue({
+        status: "valid",
+        exists: true,
+        signers: [{ __typename: "WebauthnCredentials" }],
+      });
+
+      renderComponent();
+      const input = screen.getByPlaceholderText("Username");
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "existinguser" } });
+
+      expect(await screen.findByText("existinguser")).toBeInTheDocument();
+    });
   });
 
   it("submits on the first click while the dropdown is open", async () => {
