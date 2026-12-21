@@ -36,6 +36,7 @@ import { QueryObserverResult } from "react-query";
 import { ExternalWalletError } from "@/utils/errors";
 import { useToast } from "@/context/toast";
 import { SignerAlert } from "../signer-alert";
+import { TURNKEY_SIGNERS_ADDABLE } from "../signer-changes";
 import { SocialProviderType } from "@/wallets/social/turnkey_utils";
 
 type SignerPending = {
@@ -458,11 +459,13 @@ const RegularAuths = ({
 
   return (
     <>
-      <SignerMethod
-        kind="sms"
-        existing={isExistingSigner(currentSigners, "sms")}
-        onClick={onClickSms}
-      />
+      {TURNKEY_SIGNERS_ADDABLE && (
+        <SignerMethod
+          kind="sms"
+          existing={isExistingSigner(currentSigners, "sms")}
+          onClick={onClickSms}
+        />
+      )}
       <SignerMethod
         kind="passkey"
         // existing={isExistingSigner(currentSigners, "webauthn")} // allow multiple
@@ -480,20 +483,24 @@ const RegularAuths = ({
           });
         }}
       />
-      <SignerMethod
-        kind="google"
-        // existing={isExistingSigner(currentSigners, "google")} // allow multiple
-        onClick={async () => {
-          await handleTurnkeyOAuth("google");
-        }}
-      />
-      <SignerMethod
-        kind="discord"
-        // existing={isExistingSigner(currentSigners, "discord")} // allow multiple
-        onClick={async () => {
-          await handleTurnkeyOAuth("discord");
-        }}
-      />
+      {TURNKEY_SIGNERS_ADDABLE && (
+        <>
+          <SignerMethod
+            kind="google"
+            // existing={isExistingSigner(currentSigners, "google")} // allow multiple
+            onClick={async () => {
+              await handleTurnkeyOAuth("google");
+            }}
+          />
+          <SignerMethod
+            kind="discord"
+            // existing={isExistingSigner(currentSigners, "discord")} // allow multiple
+            onClick={async () => {
+              await handleTurnkeyOAuth("discord");
+            }}
+          />
+        </>
+      )}
       <SignerMethod
         kind="wallet"
         onClick={() => {
