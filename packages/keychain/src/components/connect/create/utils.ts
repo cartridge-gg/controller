@@ -74,4 +74,5 @@ export enum AuthenticationStep {
   SmsForm,
   Pending,
   Error,
+  StarkKeyForm,
 }

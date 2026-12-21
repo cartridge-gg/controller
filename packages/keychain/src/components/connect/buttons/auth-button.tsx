@@ -8,6 +8,7 @@ import {
   DiscordIcon,
   GoogleColorIcon,
   IconProps,
+  KeyIcon,
   LockIcon,
   MetaMaskIcon,
   MobileIcon,
@@ -22,6 +23,7 @@ import { forwardRef, useMemo } from "react";
 import { useUsernameValidation } from "../create/useUsernameValidation";
 import { credentialToAuth } from "../types";
 import { SIGNUP_DISABLED_BUTTON_LABEL, SIGNUP_ENABLED } from "../create/signup";
+import { isStarkKeyLogin, STARK_KEY_LABEL } from "../create/stark-key";
 
 interface AuthButtonProps extends React.ComponentProps<typeof Button> {
   waitingForConfirmation: boolean;
@@ -39,6 +41,13 @@ export type LoginAuthConfig = {
   bgColor?: string;
   label: string;
   isExtension?: boolean;
+};
+
+// The login of a Controller owned by a plain Stark key: the key is typed, so
+// no wallet extension is involved (create/stark-key).
+const STARK_KEY_OPTION: LoginAuthConfig = {
+  Icon: (props: IconProps) => <KeyIcon {...props} variant="solid" />,
+  label: STARK_KEY_LABEL,
 };
 
 const OPTIONS: Partial<Record<string, LoginAuthConfig>> = {
@@ -131,7 +140,8 @@ export const AuthButton = forwardRef<HTMLButtonElement, AuthButtonProps>(
         validation.signers.length > 0
       ) {
         if (allUseSameAuth(validation.signers)) {
-          return OPTIONS[credentialToAuth(validation.signers[0])];
+          const auth = credentialToAuth(validation.signers[0]);
+          return isStarkKeyLogin(auth, true) ? STARK_KEY_OPTION : OPTIONS[auth];
         } else {
           return OPTIONS["webauthn"];
         }

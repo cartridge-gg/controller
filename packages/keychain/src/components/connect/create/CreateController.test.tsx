@@ -460,6 +460,133 @@ describe("CreateController", () => {
     );
   });
 
+  it("offers the private key login for a Stark key signer", async () => {
+    const setAuthenticationStep = vi.fn();
+    const handleSubmit = vi.fn();
+    const base = {
+      isLoading: false,
+      error: undefined,
+      setError: vi.fn(),
+      handleSubmit,
+      handleInitOtp: vi.fn(),
+      handleInitOtpWithUsername: vi.fn(),
+      smsState: null,
+      setSmsState: vi.fn(),
+      setAuthenticationStep,
+      waitingForConfirmation: false,
+      changeWallet: false,
+      setChangeWallet: vi.fn(),
+      signupOptions: ["webauthn"],
+      authMethod: undefined,
+      setAuthMethod: vi.fn(),
+    };
+    mockUseCreateController.mockReturnValue({
+      ...base,
+      authenticationStep: AuthenticationStep.ChooseMethod,
+    });
+    mockUseUsernameValidation.mockReturnValue({
+      status: "valid",
+      exists: true,
+      error: undefined,
+      signers: [
+        { __typename: "WebauthnCredentials" },
+        {
+          __typename: "StarknetCredentials",
+          starknet: [{ publicKey: "0x77" }],
+        },
+      ],
+    });
+
+    const { unmount } = renderWithProviders(
+      <CreateController {...defaultProps} prefillUsername="existinguser" />,
+    );
+    // Listed as a private key, enabled without any wallet extension.
+    const option = screen.getByRole("button", { name: "Private Key" });
+    expect(option).not.toBeDisabled();
+    fireEvent.click(option);
+    expect(setAuthenticationStep).toHaveBeenCalledWith(
+      AuthenticationStep.StarkKeyForm,
+    );
+    expect(handleSubmit).not.toHaveBeenCalled();
+    unmount();
+
+    // The form refuses what is not a key, and submits a key as the password.
+    mockUseCreateController.mockReturnValue({
+      ...base,
+      authenticationStep: AuthenticationStep.StarkKeyForm,
+    });
+    renderWithProviders(
+      <CreateController {...defaultProps} prefillUsername="existinguser" />,
+    );
+    const input = screen.getByLabelText("Stark private key");
+    fireEvent.change(input, { target: { value: "not a key" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log In" }));
+    expect(handleSubmit).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "0xABC" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log In" }));
+    await waitFor(() =>
+      expect(handleSubmit).toHaveBeenCalledWith(
+        "existinguser",
+        true,
+        "argent",
+        "0xabc",
+      ),
+    );
+  });
+
+  it("asks a Controller owned only by a Stark key for the key", async () => {
+    const setAuthenticationStep = vi.fn();
+    const handleSubmit = vi.fn();
+    mockUseCreateController.mockReturnValue({
+      isLoading: false,
+      error: undefined,
+      setError: vi.fn(),
+      handleSubmit,
+      authenticationStep: AuthenticationStep.FillForm,
+      setAuthenticationStep,
+      waitingForConfirmation: false,
+      changeWallet: false,
+      setChangeWallet: vi.fn(),
+      signupOptions: ["webauthn"],
+      authMethod: undefined,
+      setAuthMethod: vi.fn(),
+    });
+    mockUseUsernameValidation.mockReturnValue({
+      status: "valid",
+      exists: true,
+      error: undefined,
+      signers: [
+        {
+          __typename: "StarknetCredentials",
+          starknet: [{ publicKey: "0x77" }],
+        },
+      ],
+    });
+
+    renderComponent();
+    const input = screen.getByPlaceholderText("Username");
+    fireEvent.change(input, { target: { value: "existinguser" } });
+    await blurUsername(input);
+    // The button names the key, and needs no wallet extension.
+    await waitFor(() => {
+      expect(screen.getByTestId("submit-button")).not.toBeDisabled();
+    });
+    expect(screen.getByTestId("submit-button")).toHaveTextContent(
+      /log in with Private Key/i,
+    );
+    const form = screen.getByTestId("submit-button").closest("form");
+    if (form) {
+      fireEvent.submit(form);
+    }
+
+    await waitFor(() =>
+      expect(setAuthenticationStep).toHaveBeenCalledWith(
+        AuthenticationStep.StarkKeyForm,
+      ),
+    );
+    expect(handleSubmit).not.toHaveBeenCalled();
+  });
+
   it("shows loading state during submission", async () => {
     mockUseCreateController.mockReturnValue({
       isLoading: true,

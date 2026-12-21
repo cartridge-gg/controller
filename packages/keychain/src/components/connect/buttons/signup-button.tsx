@@ -18,6 +18,7 @@ import {
 } from "@cartridge/controller-ui";
 import { cn } from "@cartridge/controller-ui/utils";
 import { forwardRef } from "react";
+import { STARK_KEY_LABEL } from "@/components/connect/create/stark-key";
 
 interface SignupButtonProps extends React.ComponentProps<typeof Button> {
   authMethod: string;
@@ -85,6 +86,12 @@ const OPTIONS: Partial<
     variant: "secondary",
     Icon: LockIcon,
     label: AUTH_METHODS_LABELS.password,
+  },
+  // The login of a Controller owned by a plain Stark key (create/stark-key).
+  "stark-key": {
+    variant: "secondary",
+    Icon: (props: IconProps) => <KeyIcon {...props} variant="solid" />,
+    label: STARK_KEY_LABEL,
   },
   sms: {
     variant: "secondary",
