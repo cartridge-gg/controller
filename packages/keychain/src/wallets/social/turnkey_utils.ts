@@ -7,6 +7,11 @@ import {
   TurnkeyIframeClient,
 } from "@turnkey/sdk-browser";
 import { jwtDecode, JwtPayload } from "jwt-decode";
+import {
+  LOGIN_ACCOUNT_NOT_FOUND_MESSAGE,
+  LOGIN_METHOD_UNAVAILABLE_MESSAGE,
+  SIGNUP_ENABLED,
+} from "@/components/connect/create/signup";
 import { getIframePublicKey } from "./turnkey";
 
 // getOrCreateWallet / getWallet only call methods that exist on the shared
@@ -60,6 +65,10 @@ export const getOrCreateWallet = async (
       walletId: wallets.wallets[0].walletId,
     });
     return refineNonNull(wallet.account.address);
+  }
+
+  if (!SIGNUP_ENABLED) {
+    throw new Error(LOGIN_ACCOUNT_NOT_FOUND_MESSAGE);
   }
 
   const createWalletResponse = await authIframeClient.createWallet({
@@ -138,12 +147,53 @@ interface DecodedIdToken extends JwtPayload {
 export type SocialProviderType = "google" | "discord";
 export type SocialProvider = Extract<AuthOption, SocialProviderType>;
 
-export const fetchApi = fetchApiCreator(
+const fetchOauthApi = fetchApiCreator(
   `${import.meta.env.VITE_CARTRIDGE_API_URL}/oauth2`,
   {
     credentials: "same-origin",
   },
 );
+
+// The reduced Cartridge API serves a login method's endpoints only once that
+// method is turned on. One that is off answers 404 from the load balancer,
+// without CORS headers, which the browser reports as a failed fetch; a
+// method the API refuses answers 403; one that is down answers 502 or 503.
+// A 404 on "sms" is kept as it is: it also means "no SMS signer for this
+// username", which the SMS flow handles itself.
+export const oauthApiError = (path: string, error: unknown): unknown => {
+  if (error instanceof TypeError) {
+    return new Error(LOGIN_METHOD_UNAVAILABLE_MESSAGE);
+  }
+  if (!(error instanceof Error)) {
+    return error;
+  }
+  const status = /^HTTP error (\d{3})/.exec(error.message)?.[1];
+  if (status === "404" && path === "sms") {
+    return error;
+  }
+  if (
+    status === "403" ||
+    status === "404" ||
+    status === "502" ||
+    status === "503"
+  ) {
+    return new Error(LOGIN_METHOD_UNAVAILABLE_MESSAGE);
+  }
+  return error;
+};
+
+export const fetchApi = async <TData>(
+  endpoint: string,
+  body: Record<string, unknown>,
+  urlParams?: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<TData> => {
+  try {
+    return await fetchOauthApi<TData>(endpoint, body, urlParams, signal);
+  } catch (error) {
+    throw oauthApiError(endpoint, error);
+  }
+};
 
 export const getTurnkeySuborg = async (
   oidcToken: string,
@@ -178,6 +228,9 @@ export const getOrCreateTurnkeySuborg = async (
 
   let targetSubOrgId: string;
   if (getSuborgsResponse.organizationIds.length === 0) {
+    if (!SIGNUP_ENABLED) {
+      throw new Error(LOGIN_ACCOUNT_NOT_FOUND_MESSAGE);
+    }
     const createSuborgResponse = await fetchApi<CreateSuborgResponse>(
       "create-suborg",
       {
