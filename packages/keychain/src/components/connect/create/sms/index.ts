@@ -12,6 +12,7 @@ import { WalletAdapter } from "@cartridge/controller";
 import { useConnection } from "@/hooks/connection";
 import { TurnkeyWallet } from "@/wallets/social/turnkey";
 import { InvalidVerificationCodeError } from "@/components/identity/error";
+import { LOGIN_ACCOUNT_NOT_FOUND_MESSAGE, SIGNUP_ENABLED } from "../signup";
 
 type InitSmsInput = { phoneNumber: string } | { username: string };
 
@@ -146,6 +147,9 @@ export const useSmsAuthentication = () => {
         // user into the fresh-signup path and duplicate their account.
         let subOrgId: string | undefined = verifyResponse.subOrganizationId;
         if (!subOrgId) {
+          if (!SIGNUP_ENABLED) {
+            throw new Error(LOGIN_ACCOUNT_NOT_FOUND_MESSAGE);
+          }
           if (!phoneNumber) {
             throw new Error(
               "Cannot resolve suborg: verify response missing subOrganizationId and no phone number available",
