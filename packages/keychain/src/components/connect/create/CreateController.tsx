@@ -33,6 +33,8 @@ import { useDevice } from "@/hooks/device";
 import { posthog } from "@/components/provider/posthog";
 import { AccountSearchResult } from "@/hooks/account";
 import { PasswordFormDrawer } from "./password/PasswordForm";
+import { isStarkKeyLogin, STARK_KEY_AUTH } from "./stark-key";
+import { StarkKeyFormDrawer } from "./stark-key/StarkKeyForm";
 import { SignerPendingDrawer } from "./SignerPendingDrawer";
 import {
   VerifyPhoneNumberDrawer,
@@ -336,9 +338,11 @@ export function CreateControllerView({
       setAuthenticationStep(
         authenticationMode === "password"
           ? AuthenticationStep.PasswordForm
-          : authenticationMode === "sms"
-            ? AuthenticationStep.SmsForm
-            : AuthenticationStep.FillForm,
+          : authenticationMode === STARK_KEY_AUTH
+            ? AuthenticationStep.StarkKeyForm
+            : authenticationMode === "sms"
+              ? AuthenticationStep.SmsForm
+              : AuthenticationStep.FillForm,
       );
     },
     [setAuthenticationStep],
@@ -383,6 +387,7 @@ export function CreateControllerView({
     return (
       // sms needs a new otp code to retry
       (authMethod === "password" && isLogin) ||
+      isStarkKeyLogin(authMethod, isLogin) ||
       authMethod === "google" ||
       authMethod === "discord" ||
       authMethod === "metamask" ||
@@ -398,10 +403,19 @@ export function CreateControllerView({
       setAuthenticationStep(AuthenticationStep.SmsForm);
     } else if (authMethod === "password") {
       setAuthenticationStep(AuthenticationStep.PasswordForm);
+    } else if (isStarkKeyLogin(authMethod, isLogin)) {
+      setAuthenticationStep(AuthenticationStep.StarkKeyForm);
     } else {
       onSubmit(authMethod);
     }
-  }, [authMethod, smsState, setError, setAuthenticationStep, onSubmit]);
+  }, [
+    authMethod,
+    isLogin,
+    smsState,
+    setError,
+    setAuthenticationStep,
+    onSubmit,
+  ]);
 
   // Handles scroll to top on mobile when keyboard opens
   const { isMobile } = useDevice();
@@ -464,6 +478,12 @@ export function CreateControllerView({
         isOpen={authenticationStep === AuthenticationStep.PasswordForm}
         isLoading={isLoading}
         isLogin={isLogin}
+        onClose={onClose}
+        onSubmit={onSubmit}
+      />
+      <StarkKeyFormDrawer
+        isOpen={authenticationStep === AuthenticationStep.StarkKeyForm}
+        isLoading={isLoading}
         onClose={onClose}
         onSubmit={onSubmit}
       />
@@ -628,6 +648,19 @@ export function CreateController({
           return;
         }
 
+        // A Controller owned only by Stark keys: ask for the key.
+        if (
+          selectedAuthenticationMode === undefined &&
+          accountExists &&
+          validation.signers &&
+          allUseSameAuth(validation.signers) &&
+          credentialToAuth(validation.signers[0]) === STARK_KEY_AUTH
+        ) {
+          setAuthenticationStep(AuthenticationStep.StarkKeyForm);
+          setError(undefined);
+          return;
+        }
+
         if (
           selectedAuthenticationMode === undefined &&
           validation.signers &&
@@ -671,6 +704,13 @@ export function CreateController({
         // which will trigger the password form
         if (authenticationMethod === "password" && !password) {
           setAuthenticationStep(AuthenticationStep.ChooseMethod);
+          return;
+        }
+
+        // The Stark key login needs the key first.
+        if (isStarkKeyLogin(authenticationMethod, accountExists) && !password) {
+          setAuthenticationStep(AuthenticationStep.StarkKeyForm);
+          setError(undefined);
           return;
         }
 

@@ -29,6 +29,7 @@ export type SignupAuthStep =
   | "fill_form"
   | "choose_method"
   | "password_form"
+  | "stark_key_form"
   | "sms_form"
   | "pending"
   | "error";

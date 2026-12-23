@@ -32,6 +32,7 @@ import {
 } from "../types";
 import { useExternalWalletAuthentication } from "./external-wallet";
 import { usePasswordAuthentication } from "./password";
+import { STARK_KEY_AUTH, useStarkKeyAuthentication } from "./stark-key";
 import { SmsUsernameNotFoundError, useSmsAuthentication } from "./sms";
 import { useSocialAuthentication } from "./social";
 import { AuthenticationStep, fetchController } from "./utils";
@@ -76,6 +77,8 @@ function mapAuthStep(step: AuthenticationStep): SignupAuthStep {
       return "choose_method";
     case AuthenticationStep.PasswordForm:
       return "password_form";
+    case AuthenticationStep.StarkKeyForm:
+      return "stark_key_form";
     case AuthenticationStep.SmsForm:
       return "sms_form";
     case AuthenticationStep.Pending:
@@ -389,6 +392,7 @@ export function useCreateController({
   const { signup: signupWithWalletConnect, login: loginWithWalletConnect } =
     useWalletConnectAuthentication();
   const passwordAuth = usePasswordAuthentication();
+  const starkKeyAuth = useStarkKeyAuthentication();
   const smsAuth = useSmsAuthentication();
   const { supportedWalletsForAuth } = useWallets();
 
@@ -797,8 +801,12 @@ export function useCreateController({
     }) => {
       const effectiveOrigin = overrideOrigin ?? origin;
 
-      // Verify correct EVM wallet account is selected
-      if (authenticationMethod !== "password") {
+      // Verify correct EVM wallet account is selected. A password or Stark
+      // key login has already matched its key to one of the signers.
+      if (
+        authenticationMethod !== "password" &&
+        authenticationMethod !== STARK_KEY_AUTH
+      ) {
         const normalizeAddress = (address?: string) => {
           if (!address) return undefined;
           try {
@@ -1117,8 +1125,31 @@ export function useCreateController({
           loginResponse = { signer: smsResult.signer };
           break;
         }
+        case STARK_KEY_AUTH: {
+          if (!password) {
+            throw new Error("Private key required for private key login");
+          }
+          const publicKeys = (controller.signers ?? [])
+            .filter(
+              (signer) =>
+                !signer.isRevoked &&
+                (signer.metadata as CredentialMetadata).__typename ===
+                  "StarknetCredentials",
+            )
+            .flatMap(
+              (signer) =>
+                (
+                  signer.metadata as {
+                    starknet?: Array<{ publicKey?: string }> | null;
+                  }
+                ).starknet ?? [],
+            )
+            .map((credential) => credential.publicKey)
+            .filter((publicKey): publicKey is string => !!publicKey);
+          loginResponse = await starkKeyAuth.login(password, publicKeys);
+          break;
+        }
         case "phantom":
-        case "argent":
         default:
           throw new Error("Unknown login method");
       }
@@ -1155,6 +1186,7 @@ export function useCreateController({
       shouldAutoCreateSession,
       finishLogin,
       passwordAuth,
+      starkKeyAuth,
       smsAuth,
       smsState,
       setWaitingForConfirmation,

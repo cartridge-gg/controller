@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SignupButton } from "../buttons/signup-button";
 import { credentialToAuth } from "../types";
+import { isStarkKeyLogin } from "./stark-key";
 import { useUsernameValidation } from "./useUsernameValidation";
 import { useWallets } from "@/hooks/wallets";
 
@@ -163,7 +164,7 @@ export function ChooseSignupMethodForm({
           e.preventDefault();
           if (options[highlightedIndex]) {
             const option = options[highlightedIndex];
-            if (option === "password") {
+            if (option === "password" || isStarkKeyLogin(option, isLogin)) {
               onClose(option);
             } else {
               setSelectedAuth(option);
@@ -178,7 +179,7 @@ export function ChooseSignupMethodForm({
           break;
       }
     },
-    [isOpen, isLoading, options, highlightedIndex, onSubmit, onClose],
+    [isOpen, isLoading, isLogin, options, highlightedIndex, onSubmit, onClose],
   );
 
   useEffect(() => {
@@ -204,7 +205,7 @@ export function ChooseSignupMethodForm({
     }
     e.preventDefault();
 
-    if (option === "password") {
+    if (option === "password" || isStarkKeyLogin(option, isLogin)) {
       onClose(option);
     } else {
       setSelectedAuth(option);
@@ -239,7 +240,9 @@ export function ChooseSignupMethodForm({
             const isPrimary =
               !isLogin && index === 0 && INITIAL_OPTIONS.includes(option);
             const isHighlighted = highlightedIndex === index;
+            const isStarkKey = isStarkKeyLogin(option, isLogin);
             const isAvailable =
+              isStarkKey ||
               !EXTERNAL_WALLETS.includes(option as ExternalWalletType) ||
               availableWallets.includes(option as ExternalWalletType);
 
@@ -254,7 +257,7 @@ export function ChooseSignupMethodForm({
                   ref={(el) => {
                     buttonRefs.current[index] = el;
                   }}
-                  authMethod={option}
+                  authMethod={isStarkKey ? "stark-key" : option}
                   isPrimary={isPrimary}
                   onClick={(e) => handleSelectedOption(e, option)}
                   onKeyDown={(e) => handleSelectedOption(e, option)}
