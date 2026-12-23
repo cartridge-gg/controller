@@ -1,6 +1,6 @@
 import { UIProvider } from "@cartridge/controller-ui";
 import type { ControllerQuery } from "@cartridge/controller-ui/utils/api/cartridge";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -8,7 +8,11 @@ import {
 } from "react-query";
 import { constants } from "starknet";
 import { vi } from "vitest";
-import { SIGNER_CHANGES_DISABLED_MESSAGE } from "./signer-changes";
+import {
+  SIGNER_CHANGES_DISABLED_MESSAGE,
+  SIGNER_CHANGES_ENABLED,
+  TURNKEY_SIGNERS_ADDABLE,
+} from "./signer-changes";
 import { SignersSection } from "./signers-section";
 
 vi.mock("@/hooks/connection", () => ({
@@ -37,7 +41,7 @@ const passkey = (id: string) => ({
   },
 });
 
-it("disables adding and removing signers, and says it is temporary", () => {
+it("lets an owner add a passkey or a wallet, and no Turnkey signer", async () => {
   const controllerQuery = {
     isLoading: false,
     isError: false,
@@ -56,11 +60,24 @@ it("disables adding and removing signers, and says it is temporary", () => {
     </QueryClientProvider>,
   );
 
-  expect(screen.getByRole("status")).toHaveTextContent(
-    SIGNER_CHANGES_DISABLED_MESSAGE,
-  );
-  expect(screen.getByRole("button", { name: /add signer/i })).toBeDisabled();
+  expect(SIGNER_CHANGES_ENABLED).toBe(true);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: /delete|remove/i }),
+    screen.queryByText(SIGNER_CHANGES_DISABLED_MESSAGE),
   ).not.toBeInTheDocument();
+
+  const passkeysListed = screen.getAllByText("Passkey").length;
+  const add = screen.getByRole("button", { name: /add signer/i });
+  expect(add).not.toBeDisabled();
+  fireEvent.click(add);
+
+  // The drawer's own options: a wallet, and one more "Passkey" than the
+  // signers already listed.
+  expect(await screen.findByText("Wallet")).toBeInTheDocument();
+  expect(screen.getAllByText("Passkey")).toHaveLength(passkeysListed + 1);
+  // Signups are off: nothing that would create a Turnkey account.
+  expect(TURNKEY_SIGNERS_ADDABLE).toBe(false);
+  for (const label of ["SMS", "Google", "Discord"]) {
+    expect(screen.queryByText(label)).not.toBeInTheDocument();
+  }
 });
